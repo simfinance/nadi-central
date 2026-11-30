@@ -879,9 +879,16 @@ class TelemetryIngestionService
         return [
             'status' => $values['last_status'],
             'latency_ms' => $values['last_latency_ms'],
-            'last_success_at' => $values['last_success_at'],
+            'last_success_at' => $values['last_success_at'] !== null
+                ? Carbon::parse($values['last_success_at'], 'UTC')
+                    ->utc()
+                    ->toIso8601String()
+                : null,
             'failures_total' => (int) $values['failures_total'],
-            'observed_at' => Carbon::parse($values['last_probe_at'])
+            'observed_at' => Carbon::parse(
+                $values['last_probe_at'],
+                'UTC'
+            )
                 ->utc()
                 ->toIso8601String(),
         ];
