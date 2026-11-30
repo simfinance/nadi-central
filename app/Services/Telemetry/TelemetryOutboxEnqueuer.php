@@ -89,7 +89,7 @@ class TelemetryOutboxEnqueuer
     {
         $now = now('UTC')->format('Y-m-d H:i:s.u');
 
-        DB::table('nadi_telemetry_outbox')->insertOrIgnore([
+        DB::table('nadi_telemetry_outbox')->insert([
             'id' => (string) Str::uuid(),
             'batch_id' => $batchInternalId,
             'backend' => $backend,
