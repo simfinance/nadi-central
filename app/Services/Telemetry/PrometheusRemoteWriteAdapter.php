@@ -40,11 +40,11 @@ class PrometheusRemoteWriteAdapter
             if ($writeRequest['timeseries'] === [])
             {
                 return new TelemetryBackendDeliveryResult(
-                    true,
+                    false,
                     false,
                     null,
-                    '',
-                    '',
+                    'prometheus_no_mapped_samples',
+                    'Telemetry payload contained no Prometheus-mapped samples.',
                     (int) round((microtime(true) - $started) * 1000)
                 );
             }
