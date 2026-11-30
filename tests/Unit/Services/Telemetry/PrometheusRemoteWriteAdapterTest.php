@@ -68,6 +68,34 @@ class PrometheusRemoteWriteAdapterTest extends TestCase
         $this->assertSame([], $request['timeseries']);
     }
 
+    public function test_unknown_metric_payload_is_not_treated_as_delivered(): void
+    {
+        $adapter = new PrometheusRemoteWriteAdapter();
+
+        $result = $adapter->deliver([
+            'server_id' => 'server-123',
+            'agent_id' => 'agent-123',
+            'records' => [
+                [
+                    'stream' => 'server_metrics',
+                    'observed_at' => '2026-11-30T00:00:00Z',
+                    'data' => [
+                        'data' => [
+                            'unverified_metric_field' => 10,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->assertFalse($result->accepted);
+        $this->assertFalse($result->retryable);
+        $this->assertSame(
+            'prometheus_no_mapped_samples',
+            $result->errorCode
+        );
+    }
+
     public function test_unimplemented_queue_jobs_stream_is_not_exported(): void
     {
         $adapter = new PrometheusRemoteWriteAdapter();
