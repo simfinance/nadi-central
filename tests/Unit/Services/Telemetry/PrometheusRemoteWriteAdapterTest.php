@@ -21,8 +21,10 @@ class PrometheusRemoteWriteAdapterTest extends TestCase
                     'observed_at' => $timestamp,
                     'application_id' => null,
                     'data' => [
-                        'cpu' => [
-                            'usage_percent' => 12.5,
+                        'data' => [
+                            'cpu' => [
+                                'usage_percent' => 12.5,
+                            ],
                         ],
                         'user_id' => 999,
                         'request_id' => 'high-cardinality',
