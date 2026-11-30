@@ -147,6 +147,24 @@ class TelemetryRetentionCleanupService
                                 'nadi_http_request_events.batch_id',
                                 'nadi_telemetry_batches.id'
                             );
+                    })
+                    ->whereNotExists(function ($subquery)
+                    {
+                        $subquery
+                            ->selectRaw('1')
+                            ->from('nadi_telemetry_outbox')
+                            ->whereColumn(
+                                'nadi_telemetry_outbox.batch_id',
+                                'nadi_telemetry_batches.id'
+                            )
+                            ->whereIn(
+                                'nadi_telemetry_outbox.status',
+                                [
+                                    'pending',
+                                    'processing',
+                                    'retry_wait',
+                                ]
+                            );
                     });
             }
 
