@@ -59,11 +59,12 @@ class TelemetryOutboxMetricsTest extends TestCase
             ], JSON_THROW_ON_ERROR),
             'status' => 'retry_wait',
             'attempts' => 1,
+            'max_attempts' => 12,
             'available_at' => now('UTC'),
             'created_at' => now('UTC')->subMinutes(3),
             'updated_at' => now('UTC'),
         ]);
-        
+
         $metrics = app(TelemetryOutboxMetrics::class)->render();
 
         $this->assertStringContainsString(
