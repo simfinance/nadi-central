@@ -225,6 +225,7 @@ jobs:
       - name: Start pinned Loki Push receiver
         run: |
           mkdir -p /tmp/nadi-loki-data
+          sudo chown -R 10001:10001 /tmp/nadi-loki-data
 
           cat > /tmp/nadi-loki.yml <<'EOF'
           auth_enabled: false
