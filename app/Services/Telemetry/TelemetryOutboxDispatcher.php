@@ -2,9 +2,9 @@
 
 namespace App\Services\Telemetry;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Throwable;
 
 class TelemetryOutboxDispatcher
 {
@@ -35,19 +35,50 @@ class TelemetryOutboxDispatcher
             $now = now('UTC');
             $nowValue = $now->format('Y-m-d H:i:s.u');
 
-            DB::table('nadi_telemetry_outbox')
+            $expiredRows = DB::table('nadi_telemetry_outbox')
                 ->where('backend', $backend)
                 ->where('status', 'processing')
                 ->where('lease_expires_at', '<=', $nowValue)
-                ->update([
-                    'status' => 'retry_wait',
-                    'lease_token' => null,
-                    'lease_expires_at' => null,
-                    'available_at' => $nowValue,
-                    'last_error_code' => 'lease_expired',
-                    'last_error_message' => 'Delivery lease expired before completion.',
-                    'updated_at' => $nowValue,
-                ]);
+                ->orderBy('lease_expires_at')
+                ->lock('FOR UPDATE SKIP LOCKED')
+                ->get();
+
+            foreach ($expiredRows as $row)
+            {
+                $attempts = (int) $row->attempts;
+                $maxAttempts = (int) ($row->max_attempts ?? config(
+                    'nadi.telemetry_outbox.max_attempts',
+                    12
+                ));
+
+                $firstAttempt = $row->first_attempted_at
+                    ? Carbon::parse($row->first_attempted_at, 'UTC')
+                    : $now->copy();
+
+                $ageExceeded = $firstAttempt
+                    ->addHours((int) config(
+                        'nadi.telemetry_outbox.max_retry_age_hours',
+                        72
+                    ))
+                    ->lte($now);
+
+                $quarantine = $attempts >= $maxAttempts || $ageExceeded;
+
+                DB::table('nadi_telemetry_outbox')
+                    ->where('id', $row->id)
+                    ->where('status', 'processing')
+                    ->where('lease_token', $row->lease_token)
+                    ->update([
+                        'status' => $quarantine ? 'quarantined' : 'retry_wait',
+                        'lease_token' => null,
+                        'lease_expires_at' => null,
+                        'available_at' => $nowValue,
+                        'quarantined_at' => $quarantine ? $nowValue : null,
+                        'last_error_code' => 'lease_expired',
+                        'last_error_message' => 'Delivery lease expired before completion.',
+                        'updated_at' => $nowValue,
+                    ]);
+            }
 
             $rows = DB::table('nadi_telemetry_outbox')
                 ->where('backend', $backend)
@@ -56,7 +87,7 @@ class TelemetryOutboxDispatcher
                 ->orderBy('available_at')
                 ->orderBy('created_at')
                 ->limit($limit)
-                ->lockForUpdate()
+                ->lock('FOR UPDATE SKIP LOCKED')
                 ->get();
 
             $claimed = [];
@@ -116,6 +147,7 @@ class TelemetryOutboxDispatcher
             ->where('id', $id)
             ->where('status', 'processing')
             ->where('lease_token', $leaseToken)
+            ->where('lease_expires_at', '>', $now)
             ->update([
                 'status' => 'delivered',
                 'delivered_at' => $now,
@@ -147,10 +179,14 @@ class TelemetryOutboxDispatcher
             $httpStatus
         )
         {
+            $now = now('UTC');
+            $nowValue = $now->format('Y-m-d H:i:s.u');
+
             $row = DB::table('nadi_telemetry_outbox')
                 ->where('id', $id)
                 ->where('status', 'processing')
                 ->where('lease_token', $leaseToken)
+                ->where('lease_expires_at', '>', $nowValue)
                 ->lockForUpdate()
                 ->first();
 
@@ -159,23 +195,26 @@ class TelemetryOutboxDispatcher
                 return false;
             }
 
-            $now = now('UTC');
             $attempts = (int) $row->attempts;
             $maxAttempts = (int) ($row->max_attempts ?? config(
                 'nadi.telemetry_outbox.max_attempts',
                 12
             ));
-            $maxAgeHours = (int) config(
-                'nadi.telemetry_outbox.max_retry_age_hours',
-                72
-            );
-            $firstAttempt = $row->first_attempted_at
-                ? \Illuminate\Support\Carbon::parse($row->first_attempted_at, 'UTC')
-                : $now;
-            $ageExceeded = $firstAttempt->addHours($maxAgeHours)->lt($now);
-            $quarantine = !$retryable || $attempts >= $maxAttempts || $ageExceeded;
 
+            $firstAttempt = $row->first_attempted_at
+                ? Carbon::parse($row->first_attempted_at, 'UTC')
+                : $now->copy();
+
+            $ageExceeded = $firstAttempt
+                ->addHours((int) config(
+                    'nadi.telemetry_outbox.max_retry_age_hours',
+                    72
+                ))
+                ->lte($now);
+
+            $quarantine = !$retryable || $attempts >= $maxAttempts || $ageExceeded;
             $delay = $this->retryDelay($attempts);
+
             $safeMessage = mb_substr(
                 preg_replace('/[\r\n\t]+/', ' ', $errorMessage) ?? 'Delivery failed.',
                 0,
@@ -186,20 +225,19 @@ class TelemetryOutboxDispatcher
                 ->where('id', $id)
                 ->where('status', 'processing')
                 ->where('lease_token', $leaseToken)
+                ->where('lease_expires_at', '>', $nowValue)
                 ->update([
                     'status' => $quarantine ? 'quarantined' : 'retry_wait',
                     'available_at' => $quarantine
-                        ? $now->format('Y-m-d H:i:s.u')
+                        ? $nowValue
                         : $now->copy()->addSeconds($delay)->format('Y-m-d H:i:s.u'),
                     'lease_token' => null,
                     'lease_expires_at' => null,
-                    'quarantined_at' => $quarantine
-                        ? $now->format('Y-m-d H:i:s.u')
-                        : null,
+                    'quarantined_at' => $quarantine ? $nowValue : null,
                     'last_error_code' => mb_substr($errorCode, 0, 100),
                     'last_error_message' => $safeMessage,
                     'last_http_status' => $httpStatus,
-                    'updated_at' => $now->format('Y-m-d H:i:s.u'),
+                    'updated_at' => $nowValue,
                 ]);
 
             return $updated === 1;
