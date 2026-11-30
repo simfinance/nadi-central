@@ -21,7 +21,9 @@ class PrometheusRemoteWriteAdapterTest extends TestCase
                     'observed_at' => $timestamp,
                     'application_id' => null,
                     'data' => [
-                        'cpu_percent' => 12.5,
+                        'cpu' => [
+                            'usage_percent' => 12.5,
+                        ],
                         'user_id' => 999,
                         'request_id' => 'high-cardinality',
                     ],
@@ -34,6 +36,10 @@ class PrometheusRemoteWriteAdapterTest extends TestCase
         $this->assertSame(
             1796001825678,
             $sample['timestamp']
+        );
+        $this->assertSame(
+            'nadi_server_cpu_usage_percent',
+            $request['timeseries'][0]['labels']['__name__']
         );
         $this->assertArrayNotHasKey('user_id', $request['timeseries'][0]['labels']);
         $this->assertArrayNotHasKey('request_id', $request['timeseries'][0]['labels']);
@@ -60,7 +66,7 @@ class PrometheusRemoteWriteAdapterTest extends TestCase
         $this->assertSame([], $request['timeseries']);
     }
 
-    public function test_streams_without_verified_field_mapping_produce_no_samples(): void
+    public function test_unimplemented_queue_jobs_stream_is_not_exported(): void
     {
         $adapter = new PrometheusRemoteWriteAdapter();
         $request = $adapter->buildWriteRequest([
