@@ -26,7 +26,8 @@ class PrometheusMetricsController extends Controller
     ];
 
     public function __construct(
-        protected TelemetryAuthorizationService $authorization
+        protected TelemetryAuthorizationService $authorization,
+        protected \App\Services\Telemetry\TelemetryOutboxMetrics $outboxMetrics
     )
     {
     }
@@ -254,6 +255,11 @@ class PrometheusMetricsController extends Controller
             'laravel_db_query_success',
             'gauge',
             'Whether the latest Laravel database SELECT 1 probe succeeded.'
+        );
+
+        $lines = array_merge(
+            $lines,
+            explode("\n", trim($this->outboxMetrics->render()))
         );
 
         $streams = $this->latestStreams();
