@@ -77,6 +77,33 @@ class LokiPushAdapterTest extends TestCase
         $this->assertSame([], $entries);
     }
 
+    public function test_delivery_without_supported_entries_is_not_acknowledged(): void
+    {
+        config([
+            'nadi.telemetry.logs_enabled' => true,
+        ]);
+
+        $result = (new LokiPushAdapter())->deliver([
+            'server_id' => 'server-123',
+            'records' => [
+                [
+                    'stream' => 'nginx_access_logs',
+                    'observed_at' => '2026-11-30T00:00:00Z',
+                    'data' => [
+                        'message' => 'unsupported stream',
+                    ],
+                ],
+            ],
+        ]);
+
+        $this->assertFalse($result->accepted);
+        $this->assertFalse($result->retryable);
+        $this->assertSame(
+            'loki_no_supported_entries',
+            $result->errorCode
+        );
+    }
+
     public function test_logs_remain_disabled_by_default(): void
     {
         config([
