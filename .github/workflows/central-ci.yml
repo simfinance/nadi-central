@@ -289,6 +289,7 @@ jobs:
 
           for attempt in $(seq 1 45); do
             if curl --fail --silent http://127.0.0.1:3100/ready; then
+              curl --fail --silent http://127.0.0.1:3100/loki/api/v1/status/buildinfo
               exit 0
             fi
 
