@@ -87,6 +87,19 @@ The request uses protobuf WriteRequest, Snappy block compression, `application/x
 
 Only explicit field mappings and low-cardinality identity labels are permitted. Unknown fields and streams without verified collector/capability mappings must not be forwarded. Review every mapping against the actual Agent payload contract before enabling the corresponding collector.
 
+### 5.1 Current database metric mapping gap
+
+The Master Architecture specification defines five database metrics:
+- `laravel_db_connection_status`;
+- `laravel_db_connection_duration_seconds`;
+- `laravel_db_last_success_timestamp`;
+- `laravel_db_probe_failures_total`;
+- `laravel_db_query_success`.
+
+The current Remote Write adapter maps only `database_metrics.latency_ms` to `laravel_db_connection_duration_seconds`. The current ingestion payload validates `status`, `driver`, `latency_ms`, `checked_at`, `cache_hit` and `error_code`; Central separately maintains last-success and failure-count state. The other four baseline metrics are therefore not yet proven as end-to-end Prometheus mappings.
+
+Do not claim the database metrics baseline is complete or synthesize values from unverified fields. Before implementing the remaining mappings, define how the persisted probe state is incorporated into the transactional outbox payload, preserve the original observation time, and add tests that verify all five metric names and semantics against the approved Agent contract.
+
 Non-production acceptance must use a real Prometheus instance started with Remote Write receiver enabled. Verify:
 1. an accepted metric sample can be queried;
 2. original observation time is preserved to the protocol's millisecond precision;
