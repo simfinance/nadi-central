@@ -14,7 +14,9 @@ class TelemetryOutboxHealthCommand extends Command
     public function handle(): int
     {
         $rows = DB::table('nadi_telemetry_outbox')
-            ->selectRaw('backend, status, COUNT(*) AS total')
+            ->selectRaw(
+                'backend, status, COUNT(*) AS total, MIN(created_at) AS oldest_created_at'
+            )
             ->groupBy('backend', 'status')
             ->orderBy('backend')
             ->orderBy('status')
@@ -30,10 +32,11 @@ class TelemetryOutboxHealthCommand extends Command
         foreach ($rows as $row)
         {
             $this->line(sprintf(
-                '%s | %s | %d',
+                '%s | %s | %d | oldest=%s',
                 $row->backend,
                 $row->status,
-                $row->total
+                $row->total,
+                $row->oldest_created_at
             ));
         }
 
