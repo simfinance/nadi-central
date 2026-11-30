@@ -35,7 +35,8 @@ class TelemetryOutboxMetrics
         {
             foreach ($states as $state)
             {
-                $total = (int) ($counts->get($backend . ':' . $state)->total ?? 0);
+                $countRow = $counts->get($backend . ':' . $state);
+                $total = (int) ($countRow->total ?? 0);
 
                 $lines[] = sprintf(
                     'nadi_telemetry_outbox_deliveries{backend="%s",state="%s"} %d',
@@ -58,7 +59,8 @@ class TelemetryOutboxMetrics
 
         foreach (['prometheus', 'loki'] as $backend)
         {
-            $createdAt = $oldest->get($backend)->oldest_created_at ?? null;
+            $oldestRow = $oldest->get($backend);
+            $createdAt = $oldestRow->oldest_created_at ?? null;
             $age = $createdAt === null
                 ? 0
                 : max(0, now('UTC')->timestamp - strtotime($createdAt . ' UTC'));
