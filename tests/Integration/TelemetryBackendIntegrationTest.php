@@ -20,7 +20,7 @@ class TelemetryBackendIntegrationTest extends TestCase
 
         $serverId = 'server-' . bin2hex(random_bytes(8));
         $agentId = 'agent-' . bin2hex(random_bytes(8));
-        $observedAt = now('UTC')->subSeconds(2)->toIso8601String();
+        $observedAt = now('UTC')->subSeconds(2)->format('Y-m-d\\TH:i:s.u\\Z');
 
         $result = app(PrometheusRemoteWriteAdapter::class)->deliver([
             'protocol_version' => 1,
@@ -54,24 +54,35 @@ class TelemetryBackendIntegrationTest extends TestCase
             $agentId
         );
 
+        $observedTimestamp = (float) (new \\DateTimeImmutable($observedAt))
+            ->format('U.u');
+
         $response = Http::timeout(5)->get(
-            'http://127.0.0.1:9090/api/v1/query',
+            'http://127.0.0.1:9090/api/v1/query_range',
             [
                 'query' => $query,
+                'start' => (string) ($observedTimestamp - 1),
+                'end' => (string) ($observedTimestamp + 1),
+                'step' => '1s',
             ]
         );
 
         $this->assertTrue($response->successful());
-        $samples = $response->json('data.result', []);
+        $series = $response->json('data.result', []);
 
         $this->assertNotEmpty(
-            $samples,
+            $series,
             'Prometheus accepted Remote Write but did not return the sample.'
         );
 
+        $samples = $series[0]['values'] ?? [];
+
+        $this->assertNotEmpty($samples);
+        $this->assertEquals(42.5, (float) $samples[0][1]);
         $this->assertEquals(
-            42.5,
-            (float) $samples[0]['value'][1]
+            round($observedTimestamp, 3),
+            round((float) $samples[0][0], 3),
+            'Prometheus Remote Write must preserve the source timestamp to milliseconds.'
         );
     }
 
@@ -151,6 +162,28 @@ class TelemetryBackendIntegrationTest extends TestCase
         $this->assertNotEmpty(
             $lines,
             'Loki accepted Push but query_range returned no log entries.'
+        );
+
+        $returnedTimestamps = [];
+
+        foreach ($streams as $stream)
+        {
+            foreach (($stream['values'] ?? []) as $value)
+            {
+                $returnedTimestamps[] = (string) ($value[0] ?? '');
+            }
+        }
+
+        $observedDate = new \\DateTimeImmutable($observedAt);
+        $expectedNanoseconds = (string) (
+            ((int) $observedDate->format('U') * 1000000000)
+            + ((int) $observedDate->format('u') * 1000)
+        );
+
+        $this->assertContains(
+            $expectedNanoseconds,
+            $returnedTimestamps,
+            'Loki Push must preserve the source timestamp to nanoseconds.'
         );
 
         $this->assertStringContainsString(
