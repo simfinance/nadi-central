@@ -96,9 +96,16 @@ The Master Architecture specification defines five database metrics:
 - `laravel_db_probe_failures_total`;
 - `laravel_db_query_success`.
 
-The current Remote Write adapter maps only `database_metrics.latency_ms` to `laravel_db_connection_duration_seconds`. The current ingestion payload validates `status`, `driver`, `latency_ms`, `checked_at`, `cache_hit` and `error_code`; Central separately maintains last-success and failure-count state. The other four baseline metrics are therefore not yet proven as end-to-end Prometheus mappings.
+The backend-worker implementation now carries a Central-derived `central_probe_state` snapshot alongside each accepted database probe record in the transactional outbox payload. This is internal delivery metadata; the Agent JSON batch envelope and the persisted Agent record remain unchanged.
 
-Do not claim the database metrics baseline is complete or synthesize values from unverified fields. Before implementing the remaining mappings, define how the persisted probe state is incorporated into the transactional outbox payload, preserve the original observation time, and add tests that verify all five metric names and semantics against the approved Agent contract.
+The five baseline mappings are:
+- `laravel_db_connection_status`: 1 when the latest persisted probe status is `ok`, otherwise 0;
+- `laravel_db_connection_duration_seconds`: persisted latest latency in milliseconds converted to seconds;
+- `laravel_db_last_success_timestamp`: Unix timestamp of the latest successful probe; omitted until a successful probe exists;
+- `laravel_db_probe_failures_total`: persisted cumulative failure counter;
+- `laravel_db_query_success`: 1 when the latest persisted `SELECT 1` probe status is `ok`, otherwise 0.
+
+The connection-status and query-success gauges intentionally use the same source status because the current probe contract exposes one `SELECT 1` result, not two independent outcomes. Each emitted sample uses the persisted latest probe observation timestamp, not the Central ingestion time. The mapping is implemented in the PR branch and covered by unit tests; it is not yet a claim of production acceptance. End-to-end Agent → Central → MySQL → Prometheus acceptance, outage/retry recovery, and source-contract verification remain release gates.
 
 Non-production acceptance must use a real Prometheus instance started with Remote Write receiver enabled. Verify:
 1. an accepted metric sample can be queried;
