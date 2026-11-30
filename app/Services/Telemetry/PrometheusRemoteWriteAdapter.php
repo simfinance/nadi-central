@@ -553,7 +553,7 @@ class PrometheusRemoteWriteAdapter
         {
             try
             {
-                $lastSuccess = new \\DateTimeImmutable($lastSuccessAt);
+                $lastSuccess = new \DateTimeImmutable($lastSuccessAt);
                 $lastSuccessTimestamp = (float) $lastSuccess->format('U')
                     + ((int) $lastSuccess->format('u') / 1000000);
 
@@ -565,7 +565,7 @@ class PrometheusRemoteWriteAdapter
                     $timestamp
                 );
             }
-            catch (\\Throwable $exception)
+            catch (\Throwable $exception)
             {
                 // Invalid persisted timestamps are omitted rather than fabricated.
             }
