@@ -48,6 +48,128 @@ class PrometheusRemoteWriteAdapterTest extends TestCase
         $this->assertNotSame('', $request['body']);
     }
 
+    public function test_server_disk_network_and_nginx_metrics_are_mapped_from_verified_fields(): void
+    {
+        $adapter = new PrometheusRemoteWriteAdapter();
+        $request = $adapter->buildWriteRequest([
+            'server_id' => 'server-123',
+            'agent_id' => 'agent-123',
+            'records' => [
+                [
+                    'stream' => 'server_metrics',
+                    'observed_at' => '2026-11-30T00:00:00Z',
+                    'data' => [
+                        'data' => [
+                            'disks' => [
+                                [
+                                    'mount_point' => '/',
+                                    'filesystem' => 'ext4',
+                                    'usage_percent' => 62.5,
+                                    'total_bytes' => 1000,
+                                    'used_bytes' => 625,
+                                    'available_bytes' => 375,
+                                ],
+                            ],
+                            'network_interfaces' => [
+                                [
+                                    'interface' => 'eth0',
+                                    'receive_bytes' => 100,
+                                    'transmit_bytes' => 200,
+                                    'receive_packets' => 10,
+                                    'transmit_packets' => 20,
+                                    'receive_dropped' => 1,
+                                    'transmit_dropped' => 2,
+                                    'receive_errors' => 3,
+                                    'transmit_errors' => 4,
+                                ],
+                                [
+                                    'interface' => 'lo',
+                                    'receive_bytes' => 9999,
+                                    'transmit_bytes' => 9999,
+                                ],
+                            ],
+                            'nginx' => [
+                                'process_status' => 'running',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $names = array_column(
+            array_column($request['timeseries'], 'labels'),
+            '__name__'
+        );
+
+        $this->assertContains('nadi_server_disk_usage_percent', $names);
+        $this->assertContains('nadi_server_disk_bytes', $names);
+        $this->assertContains('nadi_server_network_bytes_total', $names);
+        $this->assertContains('nadi_server_network_packets_total', $names);
+        $this->assertContains('nadi_server_network_dropped_total', $names);
+        $this->assertContains('nadi_server_network_errors_total', $names);
+        $this->assertContains('nadi_server_nginx_process_up', $names);
+
+        foreach ($request['timeseries'] as $timeSeries)
+        {
+            $this->assertNotSame(
+                'lo',
+                $timeSeries['labels']['interface'] ?? null
+            );
+        }
+    }
+
+    public function test_application_probe_metrics_use_fixed_probe_allowlist(): void
+    {
+        $adapter = new PrometheusRemoteWriteAdapter();
+        $request = $adapter->buildWriteRequest([
+            'server_id' => 'server-123',
+            'agent_id' => 'agent-123',
+            'records' => [
+                [
+                    'stream' => 'application_metrics',
+                    'application_id' => 'application-123',
+                    'observed_at' => '2026-11-30T00:00:00Z',
+                    'data' => [
+                        'data' => [
+                            'health' => [
+                                'status' => 'healthy',
+                                'latency_ms' => 12,
+                            ],
+                            'database' => [
+                                'status' => 'failed',
+                                'latency_ms' => 4,
+                            ],
+                            'untrusted_probe' => [
+                                'status' => 'healthy',
+                                'latency_ms' => 1,
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $names = array_column(
+            array_column($request['timeseries'], 'labels'),
+            '__name__'
+        );
+
+        $this->assertContains('nadi_application_probe_up', $names);
+        $this->assertContains(
+            'nadi_application_probe_latency_milliseconds',
+            $names
+        );
+
+        foreach ($request['timeseries'] as $timeSeries)
+        {
+            $this->assertNotSame(
+                'untrusted_probe',
+                $timeSeries['labels']['probe'] ?? null
+            );
+        }
+    }
+
     public function test_unknown_metric_fields_are_not_exported(): void
     {
         $adapter = new PrometheusRemoteWriteAdapter();
