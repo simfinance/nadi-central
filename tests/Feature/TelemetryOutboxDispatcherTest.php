@@ -138,6 +138,75 @@ class TelemetryOutboxDispatcherTest extends TestCase
         );
     }
 
+    public function test_expired_lease_past_retry_age_is_quarantined(): void
+    {
+        config([
+            'nadi.telemetry_outbox.max_retry_age_hours' => 1,
+        ]);
+
+        $id = $this->insertDelivery();
+
+        DB::table('nadi_telemetry_outbox')
+            ->where('id', $id)
+            ->update([
+                'status' => 'processing',
+                'attempts' => 1,
+                'lease_token' => (string) Str::uuid(),
+                'lease_expires_at' => now('UTC')->subMinute(),
+                'first_attempted_at' => now('UTC')->subHours(2),
+            ]);
+
+        $claimed = app(TelemetryOutboxDispatcher::class)->claim('prometheus');
+
+        $this->assertSame([], $claimed);
+        $this->assertSame(
+            'quarantined',
+            DB::table('nadi_telemetry_outbox')
+                ->where('id', $id)
+                ->value('status')
+        );
+        $this->assertSame(
+            'lease_expired',
+            DB::table('nadi_telemetry_outbox')
+                ->where('id', $id)
+                ->value('last_error_code')
+        );
+    }
+
+    public function test_failure_cannot_mutate_delivery_after_lease_expiry(): void
+    {
+        $id = $this->insertDelivery();
+        $dispatcher = app(TelemetryOutboxDispatcher::class);
+        $claimed = $dispatcher->claim('prometheus');
+
+        DB::table('nadi_telemetry_outbox')
+            ->where('id', $id)
+            ->update([
+                'lease_expires_at' => now('UTC')->subSecond(),
+            ]);
+
+        $this->assertFalse($dispatcher->fail(
+            $id,
+            $claimed[0]->lease_token,
+            'backend_unavailable',
+            'Backend returned an internal error.',
+            true,
+            503
+        ));
+
+        $this->assertSame(
+            'processing',
+            DB::table('nadi_telemetry_outbox')
+                ->where('id', $id)
+                ->value('status')
+        );
+        $this->assertNull(
+            DB::table('nadi_telemetry_outbox')
+                ->where('id', $id)
+                ->value('last_error_code')
+        );
+    }
+
     public function test_exhausted_expired_lease_is_quarantined(): void
     {
         config([
