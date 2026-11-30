@@ -20,7 +20,7 @@ class TelemetryBackendIntegrationTest extends TestCase
 
         $serverId = 'server-' . bin2hex(random_bytes(8));
         $agentId = 'agent-' . bin2hex(random_bytes(8));
-        $observedAt = now('UTC')->subSeconds(2)->format('Y-m-d\\TH:i:s.u\\Z');
+        $observedAt = now('UTC')->subSeconds(2)->format('Y-m-d\TH:i:s.u\Z');
 
         $result = app(PrometheusRemoteWriteAdapter::class)->deliver([
             'protocol_version' => 1,
@@ -54,7 +54,7 @@ class TelemetryBackendIntegrationTest extends TestCase
             $agentId
         );
 
-        $observedTimestamp = (float) (new \\DateTimeImmutable($observedAt))
+        $observedTimestamp = (float) (new \DateTimeImmutable($observedAt))
             ->format('U.u');
 
         $response = Http::timeout(5)->get(
@@ -174,7 +174,7 @@ class TelemetryBackendIntegrationTest extends TestCase
             }
         }
 
-        $observedDate = new \\DateTimeImmutable($observedAt);
+        $observedDate = new \DateTimeImmutable($observedAt);
         $expectedNanoseconds = (string) (
             ((int) $observedDate->format('U') * 1000000000)
             + ((int) $observedDate->format('u') * 1000)
