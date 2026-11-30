@@ -57,6 +57,48 @@ class TelemetryRetentionServiceTest extends TestCase
         ]);
     }
 
+    public function test_legacy_pruner_preserves_batch_while_outbox_delivery_exists(): void
+    {
+        $fixture = $this->createTelemetryFixture(true);
+
+        $this->createRetentionPolicy('telemetry_records', 30);
+        $this->createRetentionPolicy('telemetry_batches', 30);
+
+        $outboxId = (string) Str::uuid();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
+
+        DB::table('nadi_telemetry_outbox')->insert([
+            'id' => $outboxId,
+            'batch_id' => $fixture['batch_internal_id'],
+            'backend' => 'prometheus',
+            'payload' => json_encode([
+                'protocol_version' => 1,
+                'records' => [],
+            ], JSON_THROW_ON_ERROR),
+            'status' => 'delivered',
+            'attempts' => 1,
+            'max_attempts' => 12,
+            'available_at' => $now,
+            'delivered_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $result = app(TelemetryRetentionService::class)->prune();
+
+        $this->assertSame(1, $result['deleted']['telemetry_records']);
+        $this->assertSame(0, $result['deleted']['telemetry_batches']);
+
+        $this->assertDatabaseHas('nadi_telemetry_batches', [
+            'id' => $fixture['batch_internal_id'],
+        ]);
+
+        $this->assertDatabaseHas('nadi_telemetry_outbox', [
+            'id' => $outboxId,
+            'batch_id' => $fixture['batch_internal_id'],
+        ]);
+    }
+
     private function createTelemetryFixture(bool $expiredRecord): array
     {
         $server = NadiServer::create([

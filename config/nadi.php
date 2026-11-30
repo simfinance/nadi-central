@@ -47,6 +47,50 @@ return [
         ),
     ],
 
+    'telemetry_outbox' => [
+        'max_batch_size' => (int) env(
+            'NADI_TELEMETRY_OUTBOX_MAX_BATCH_SIZE',
+            25
+        ),
+        'max_attempts' => (int) env(
+            'NADI_TELEMETRY_OUTBOX_MAX_ATTEMPTS',
+            12
+        ),
+        'max_retry_age_hours' => (int) env(
+            'NADI_TELEMETRY_OUTBOX_MAX_RETRY_AGE_HOURS',
+            72
+        ),
+        'lease_seconds' => (int) env(
+            'NADI_TELEMETRY_OUTBOX_LEASE_SECONDS',
+            60
+        ),
+        'retry_base_seconds' => (int) env(
+            'NADI_TELEMETRY_OUTBOX_RETRY_BASE_SECONDS',
+            5
+        ),
+        'retry_max_seconds' => (int) env(
+            'NADI_TELEMETRY_OUTBOX_RETRY_MAX_SECONDS',
+            900
+        ),
+        'http_timeout_seconds' => (int) env(
+            'NADI_TELEMETRY_BACKEND_HTTP_TIMEOUT_SECONDS',
+            10
+        ),
+        'connect_timeout_seconds' => (int) env(
+            'NADI_TELEMETRY_BACKEND_CONNECT_TIMEOUT_SECONDS',
+            3
+        ),
+        'prometheus' => [
+            'url' => env('NADI_PROMETHEUS_REMOTE_WRITE_URL', ''),
+            'token' => env('NADI_PROMETHEUS_REMOTE_WRITE_TOKEN', ''),
+        ],
+        'loki' => [
+            'url' => env('NADI_LOKI_PUSH_URL', ''),
+            'token' => env('NADI_LOKI_PUSH_TOKEN', ''),
+            'tenant_id' => env('NADI_LOKI_TENANT_ID', ''),
+        ],
+    ],
+
     'alertmanager' => [
         'webhook_token' => env(
             'NADI_ALERTMANAGER_WEBHOOK_TOKEN',

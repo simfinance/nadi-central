@@ -171,3 +171,135 @@ jobs:
       - name: Stop Prometheus CI container
         if: always()
         run: docker rm -f nadi-central-prometheus-ci || true
+
+  telemetry-backend-integration:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: bcmath, curl, gd, intl, mbstring, pdo_mysql, xml, zip
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare application environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Start pinned Prometheus Remote Write receiver
+        run: |
+          cat > /tmp/nadi-prometheus.yml <<'EOF'
+          global:
+            scrape_interval: 30s
+          scrape_configs: []
+          EOF
+
+          docker run -d \
+            --name nadi-prometheus-remote-write-ci \
+            -p 9090:9090 \
+            -v /tmp/nadi-prometheus.yml:/etc/prometheus/prometheus.yml:ro \
+            prom/prometheus:v3.5.0 \
+            --config.file=/etc/prometheus/prometheus.yml \
+            --web.enable-remote-write-receiver \
+            --storage.tsdb.retention.time=1h
+
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:9090/-/ready; then
+              exit 0
+            fi
+
+            sleep 1
+          done
+
+          docker logs nadi-prometheus-remote-write-ci
+          exit 1
+
+      - name: Start pinned Loki Push receiver
+        run: |
+          mkdir -p /tmp/nadi-loki-data
+          sudo chown -R 10001:10001 /tmp/nadi-loki-data
+
+          cat > /tmp/nadi-loki.yml <<'EOF'
+          auth_enabled: false
+
+          server:
+            http_listen_port: 3100
+            grpc_listen_port: 9096
+
+          common:
+            path_prefix: /loki
+            replication_factor: 1
+            ring:
+              kvstore:
+                store: inmemory
+            storage:
+              filesystem:
+                chunks_directory: /loki/chunks
+                rules_directory: /loki/rules
+
+          schema_config:
+            configs:
+              - from: 2024-01-01
+                store: tsdb
+                object_store: filesystem
+                schema: v13
+                index:
+                  prefix: index_
+                  period: 24h
+
+          storage_config:
+            filesystem:
+              directory: /loki/chunks
+            tsdb_shipper:
+              active_index_directory: /loki/tsdb-index
+              cache_location: /loki/tsdb-cache
+
+          limits_config:
+            allow_structured_metadata: true
+            reject_old_samples: false
+            retention_period: 1h
+
+          compactor:
+            working_directory: /loki/compactor
+            retention_enabled: true
+            delete_request_store: filesystem
+
+          analytics:
+            reporting_enabled: false
+          EOF
+
+          docker run -d \
+            --name nadi-loki-push-ci \
+            -p 3100:3100 \
+            -v /tmp/nadi-loki.yml:/etc/loki/local-config.yaml:ro \
+            -v /tmp/nadi-loki-data:/loki \
+            grafana/loki:3.5.0 \
+            -config.file=/etc/loki/local-config.yaml
+
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:3100/ready; then
+              curl --fail --silent http://127.0.0.1:3100/loki/api/v1/status/buildinfo
+              exit 0
+            fi
+
+            sleep 1
+          done
+
+          docker logs nadi-loki-push-ci
+          exit 1
+
+      - name: Verify real Prometheus Remote Write and Loki Push
+        run: php artisan test tests/Integration/TelemetryBackendIntegrationTest.php
+
+      - name: Stop telemetry backend CI containers
+        if: always()
+        run: |
+          docker rm -f nadi-prometheus-remote-write-ci nadi-loki-push-ci || true

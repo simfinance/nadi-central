@@ -19,7 +19,8 @@ class TelemetryIngestionService
     private const MAX_RECORD_BYTES = 65536;
 
     public function __construct(
-        protected GrantSigner $signer
+        protected GrantSigner $signer,
+        protected TelemetryOutboxEnqueuer $outbox
     )
     {
     }
@@ -109,10 +110,12 @@ class TelemetryIngestionService
 
             $acceptedCount = 0;
             $duplicateCount = 0;
+            $outboxRecords = [];
 
             foreach ($payload['records'] as $record)
             {
                 $streamName = $record['stream'];
+                $databaseProbeState = null;
 
                 if (!TelemetryStreamRegistry::isRecognized($streamName))
                 {
@@ -234,7 +237,7 @@ class TelemetryIngestionService
 
                     if ($streamName === 'database_metrics')
                     {
-                        $this->updateDatabaseProbeState(
+                        $databaseProbeState = $this->updateDatabaseProbeState(
                             $record,
                             $streamId,
                             $agent
@@ -249,6 +252,15 @@ class TelemetryIngestionService
                 );
 
                 $acceptedCount++;
+                $outboxRecords[] = $record;
+
+                if (
+                    $streamName === 'database_metrics'
+                    && $databaseProbeState !== null
+                )
+                {
+                    $outboxRecords[array_key_last($outboxRecords)]['central_probe_state'] = $databaseProbeState;
+                }
             }
 
             $ack = [
@@ -275,6 +287,14 @@ class TelemetryIngestionService
                         JSON_THROW_ON_ERROR
                     ),
                 ]);
+
+            $this->outbox->enqueue(
+                $batchInternalId,
+                (string) $payload['batch_id'],
+                (string) $agent->id,
+                (string) $agent->server_id,
+                $outboxRecords
+            );
 
             return $ack;
         }, 3);
@@ -783,7 +803,7 @@ class TelemetryIngestionService
         array $record,
         string $streamId,
         NadiAgent $agent
-    ): void
+    ): array
     {
         $data = $record['data'];
         $applicationId = $record['application_id'];
@@ -848,13 +868,30 @@ class TelemetryIngestionService
 
             DB::table('nadi_telemetry_database_probe_states')
                 ->insert($values);
-
-            return;
+        }
+        else
+        {
+            DB::table('nadi_telemetry_database_probe_states')
+                ->where('stream_id', $streamId)
+                ->update($values);
         }
 
-        DB::table('nadi_telemetry_database_probe_states')
-            ->where('stream_id', $streamId)
-            ->update($values);
+        return [
+            'status' => $values['last_status'],
+            'latency_ms' => $values['last_latency_ms'],
+            'last_success_at' => $values['last_success_at'] !== null
+                ? Carbon::parse($values['last_success_at'], 'UTC')
+                    ->utc()
+                    ->toIso8601String()
+                : null,
+            'failures_total' => (int) $values['failures_total'],
+            'observed_at' => Carbon::parse(
+                $values['last_probe_at'],
+                'UTC'
+            )
+                ->utc()
+                ->toIso8601String(),
+        ];
     }
 
     private function storeHttpEvent(
