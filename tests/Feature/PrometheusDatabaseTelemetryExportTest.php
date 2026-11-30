@@ -138,6 +138,44 @@ class PrometheusDatabaseTelemetryExportTest extends TestCase
             $state->last_success_at
         );
 
+        $outboxStates = DB::table('nadi_telemetry_outbox')
+            ->where('backend', 'prometheus')
+            ->get()
+            ->map(function ($delivery): array
+            {
+                $payload = json_decode(
+                    $delivery->payload,
+                    true,
+                    512,
+                    JSON_THROW_ON_ERROR
+                );
+
+                return $payload['records'][0]['central_probe_state'];
+            });
+
+        $this->assertCount(2, $outboxStates);
+
+        $successfulOutboxState = $outboxStates->firstWhere(
+            'status',
+            'ok'
+        );
+        $failedOutboxState = $outboxStates->firstWhere(
+            'status',
+            'failed'
+        );
+
+        $this->assertNotNull($successfulOutboxState);
+        $this->assertNotNull($failedOutboxState);
+        $this->assertSame(0, $successfulOutboxState['failures_total']);
+        $this->assertNotNull($successfulOutboxState['last_success_at']);
+        $this->assertSame(1, $failedOutboxState['failures_total']);
+        $this->assertSame(
+            Carbon::parse($firstState->last_success_at, 'UTC')
+                ->utc()
+                ->toIso8601String(),
+            $failedOutboxState['last_success_at']
+        );
+
         $response = $this->withToken('test-prometheus-token')
             ->get('/api/internal/prometheus/metrics');
 
