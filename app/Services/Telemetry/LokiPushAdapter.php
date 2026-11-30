@@ -47,11 +47,11 @@ class LokiPushAdapter
             if ($entries === [])
             {
                 return new TelemetryBackendDeliveryResult(
-                    true,
+                    false,
                     false,
                     null,
-                    '',
-                    '',
+                    'loki_no_supported_entries',
+                    'Telemetry payload contained no supported Loki log entries.',
                     (int) round((microtime(true) - $started) * 1000)
                 );
             }
