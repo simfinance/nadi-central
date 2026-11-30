@@ -87,7 +87,7 @@ The request uses protobuf WriteRequest, Snappy block compression, `application/x
 
 Only explicit field mappings and low-cardinality identity labels are permitted. Unknown fields and streams without verified collector/capability mappings must not be forwarded. Review every mapping against the actual Agent payload contract before enabling the corresponding collector.
 
-### 5.1 Current database metric mapping gap
+### 5.1 Database baseline metric mapping
 
 The Master Architecture specification defines five database metrics:
 - `laravel_db_connection_status`;
