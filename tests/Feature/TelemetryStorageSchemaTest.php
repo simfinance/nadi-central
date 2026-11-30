@@ -31,6 +31,31 @@ class TelemetryStorageSchemaTest extends TestCase
         }
     }
 
+    public function test_telemetry_outbox_table_exists(): void
+    {
+        $this->assertTrue(
+            Schema::hasTable('nadi_telemetry_outbox')
+        );
+
+        $this->assertTrue(
+            Schema::hasColumns(
+                'nadi_telemetry_outbox',
+                [
+                    'batch_id',
+                    'backend',
+                    'payload',
+                    'status',
+                    'attempts',
+                    'available_at',
+                    'lease_token',
+                    'lease_expires_at',
+                    'delivered_at',
+                    'quarantined_at',
+                ]
+            )
+        );
+    }
+
     public function test_http_request_events_contains_sequence_column(): void
     {
         $this->assertTrue(
