@@ -7,15 +7,15 @@ use Illuminate\Support\Str;
 
 class TelemetryOutboxEnqueuer
 {
-    private const METRIC_STREAMS = [
+    private const PROMETHEUS_STREAMS = [
         'server_metrics',
-        'nginx_metrics',
-        'nginx_vhost_metrics',
         'application_metrics',
         'database_metrics',
-        'database_connections',
-        'queue_metrics',
-        'scheduler_metrics',
+    ];
+
+    private const LOKI_STREAMS = [
+        'nginx_error_logs',
+        'application_logs',
     ];
 
     public function enqueue(
@@ -33,7 +33,7 @@ class TelemetryOutboxEnqueuer
         {
             $stream = (string) ($record['stream'] ?? '');
 
-            if (in_array($stream, self::METRIC_STREAMS, true))
+            if (in_array($stream, self::PROMETHEUS_STREAMS, true))
             {
                 $metricRecords[] = $record;
 
@@ -41,7 +41,8 @@ class TelemetryOutboxEnqueuer
             }
 
             if (
-                TelemetryStreamRegistry::isLog($stream)
+                in_array($stream, self::LOKI_STREAMS, true)
+                && TelemetryStreamRegistry::isLog($stream)
                 && config('nadi.telemetry.logs_enabled', false)
             )
             {
