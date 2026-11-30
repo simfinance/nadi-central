@@ -150,20 +150,17 @@ class TelemetryRetentionCleanupService
                     })
                     ->whereNotExists(function ($subquery)
                     {
+                        /*
+                         * The outbox uses ON DELETE RESTRICT. Keep the parent
+                         * batch while any delivery row remains, including
+                         * delivered and quarantined operational evidence.
+                         */
                         $subquery
                             ->selectRaw('1')
                             ->from('nadi_telemetry_outbox')
                             ->whereColumn(
                                 'nadi_telemetry_outbox.batch_id',
                                 'nadi_telemetry_batches.id'
-                            )
-                            ->whereIn(
-                                'nadi_telemetry_outbox.status',
-                                [
-                                    'pending',
-                                    'processing',
-                                    'retry_wait',
-                                ]
                             );
                     });
             }
