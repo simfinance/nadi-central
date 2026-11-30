@@ -196,11 +196,23 @@ jobs:
 
       - name: Start pinned Prometheus Remote Write receiver
         run: |
+          mkdir -p /tmp/nadi-prometheus-data
+
+          cat > /tmp/nadi-prometheus.yml <<'EOF'
+          global:
+            scrape_interval: 30s
+          scrape_configs: []
+          EOF
+
           docker run -d \
             --name nadi-prometheus-remote-write-ci \
             -p 9090:9090 \
+            -v /tmp/nadi-prometheus.yml:/etc/prometheus/prometheus.yml:ro \
+            -v /tmp/nadi-prometheus-data:/prometheus \
             prom/prometheus:v3.5.0 \
+            --config.file=/etc/prometheus/prometheus.yml \
             --web.enable-remote-write-receiver \
+            --storage.tsdb.path=/prometheus \
             --storage.tsdb.retention.time=1h
 
           for attempt in $(seq 1 30); do
