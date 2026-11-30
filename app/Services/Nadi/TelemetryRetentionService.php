@@ -228,6 +228,19 @@ class TelemetryRetentionService
                         'nadi_http_request_events.batch_id',
                         'nadi_telemetry_batches.id'
                     );
+            })
+            ->whereNotExists(function ($subQuery)
+            {
+                /*
+                 * Preserve the batch while backend delivery evidence exists.
+                 * The outbox foreign key uses ON DELETE RESTRICT.
+                 */
+                $subQuery->selectRaw('1')
+                    ->from('nadi_telemetry_outbox')
+                    ->whereColumn(
+                        'nadi_telemetry_outbox.batch_id',
+                        'nadi_telemetry_batches.id'
+                    );
             });
 
         return $this->deleteInChunks(
