@@ -140,7 +140,10 @@ class PrometheusRemoteWriteAdapter
         {
             $stream = (string) ($record['stream'] ?? '');
             $fields = self::METRIC_FIELDS[$stream] ?? [];
-            $data = $record['data'] ?? null;
+            $recordData = $record['data'] ?? null;
+            $data = is_array($recordData)
+                ? ($recordData['data'] ?? $recordData)
+                : null;
 
             if (!is_array($data))
             {
