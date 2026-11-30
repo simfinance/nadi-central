@@ -40,6 +40,7 @@ class TelemetryOutboxDispatcher
                 ->where('status', 'processing')
                 ->where('lease_expires_at', '<=', $nowValue)
                 ->orderBy('lease_expires_at')
+                ->limit($limit)
                 ->lock('FOR UPDATE SKIP LOCKED')
                 ->get();
 
