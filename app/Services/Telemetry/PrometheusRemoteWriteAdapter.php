@@ -178,18 +178,33 @@ class PrometheusRemoteWriteAdapter
                     }
                 }
 
-                $metricLabels['__name__'] = $definition[0];
-                ksort($metricLabels);
+                $this->appendSample(
+                    $series,
+                    $definition[0],
+                    $metricLabels,
+                    (float) $value,
+                    $timestamp
+                );
+            }
 
-                $series[] = [
-                    'labels' => $metricLabels,
-                    'samples' => [
-                        [
-                            'value' => (float) $value,
-                            'timestamp' => $timestamp,
-                        ],
-                    ],
-                ];
+            if ($stream === 'server_metrics')
+            {
+                $this->appendServerDetailSamples(
+                    $series,
+                    $data,
+                    $labels,
+                    $timestamp
+                );
+            }
+
+            if ($stream === 'application_metrics')
+            {
+                $this->appendApplicationProbeSamples(
+                    $series,
+                    $data,
+                    $labels,
+                    $timestamp
+                );
             }
         }
 
@@ -201,6 +216,311 @@ class PrometheusRemoteWriteAdapter
             'body' => $this->snappyBlockEncode($protobuf),
             'protobuf' => $protobuf,
         ];
+    }
+
+    private function appendServerDetailSamples(
+        array &$series,
+        array $data,
+        array $labels,
+        int $timestamp
+    ): void
+    {
+        foreach (($data['disks'] ?? []) as $disk)
+        {
+            if (!is_array($disk))
+            {
+                continue;
+            }
+
+            $mountPoint = $this->safeLabelValue($disk['mount_point'] ?? null);
+            $filesystem = $this->safeLabelValue($disk['filesystem'] ?? null);
+
+            if ($mountPoint === null || $filesystem === null)
+            {
+                continue;
+            }
+
+            $diskLabels = $labels + [
+                'mount_point' => $mountPoint,
+                'filesystem' => $filesystem,
+                'is_root' => $mountPoint === '/' ? 'true' : 'false',
+            ];
+
+            if (is_numeric($disk['usage_percent'] ?? null))
+            {
+                $this->appendSample(
+                    $series,
+                    'nadi_server_disk_usage_percent',
+                    $diskLabels,
+                    (float) $disk['usage_percent'],
+                    $timestamp
+                );
+            }
+
+            foreach ([
+                'total_bytes' => 'total',
+                'used_bytes' => 'used',
+                'available_bytes' => 'available',
+            ] as $field => $state)
+            {
+                if (is_numeric($disk[$field] ?? null))
+                {
+                    $this->appendSample(
+                        $series,
+                        'nadi_server_disk_bytes',
+                        $diskLabels + ['state' => $state],
+                        (float) $disk[$field],
+                        $timestamp
+                    );
+                }
+            }
+        }
+
+        $primaryInterface = null;
+        $primaryTraffic = -1;
+
+        foreach (($data['network_interfaces'] ?? []) as $network)
+        {
+            if (
+                !is_array($network)
+                || ($network['interface'] ?? '') === 'lo'
+            )
+            {
+                continue;
+            }
+
+            $traffic = (float) ($network['receive_bytes'] ?? 0)
+                + (float) ($network['transmit_bytes'] ?? 0);
+
+            if ($traffic > $primaryTraffic)
+            {
+                $primaryTraffic = $traffic;
+                $primaryInterface = $this->safeLabelValue(
+                    $network['interface'] ?? null
+                );
+            }
+        }
+
+        foreach (($data['network_interfaces'] ?? []) as $network)
+        {
+            if (!is_array($network))
+            {
+                continue;
+            }
+
+            $interface = $this->safeLabelValue(
+                $network['interface'] ?? null
+            );
+
+            if ($interface === null || $interface === 'lo')
+            {
+                continue;
+            }
+
+            $networkLabels = $labels + [
+                'interface' => $interface,
+                'is_primary' => $interface === $primaryInterface
+                    ? 'true'
+                    : 'false',
+            ];
+
+            foreach ([
+                'receive_bytes' => 'receive',
+                'transmit_bytes' => 'transmit',
+            ] as $field => $direction)
+            {
+                if (is_numeric($network[$field] ?? null))
+                {
+                    $this->appendSample(
+                        $series,
+                        'nadi_server_network_bytes_total',
+                        $networkLabels + ['direction' => $direction],
+                        (float) $network[$field],
+                        $timestamp
+                    );
+                }
+            }
+
+            foreach ([
+                'receive_packets' => 'receive',
+                'transmit_packets' => 'transmit',
+            ] as $field => $direction)
+            {
+                if (is_numeric($network[$field] ?? null))
+                {
+                    $this->appendSample(
+                        $series,
+                        'nadi_server_network_packets_total',
+                        $networkLabels + ['direction' => $direction],
+                        (float) $network[$field],
+                        $timestamp
+                    );
+                }
+            }
+
+            foreach ([
+                'receive_dropped' => 'receive',
+                'transmit_dropped' => 'transmit',
+            ] as $field => $direction)
+            {
+                if (is_numeric($network[$field] ?? null))
+                {
+                    $this->appendSample(
+                        $series,
+                        'nadi_server_network_dropped_total',
+                        $networkLabels + ['direction' => $direction],
+                        (float) $network[$field],
+                        $timestamp
+                    );
+                }
+            }
+
+            foreach ([
+                'receive_errors' => 'receive',
+                'transmit_errors' => 'transmit',
+            ] as $field => $direction)
+            {
+                if (is_numeric($network[$field] ?? null))
+                {
+                    $this->appendSample(
+                        $series,
+                        'nadi_server_network_errors_total',
+                        $networkLabels + ['direction' => $direction],
+                        (float) $network[$field],
+                        $timestamp
+                    );
+                }
+            }
+        }
+
+        $nginx = $data['nginx'] ?? [];
+
+        if (is_array($nginx) && isset($nginx['process_status']))
+        {
+            $this->appendSample(
+                $series,
+                'nadi_server_nginx_process_up',
+                $labels,
+                $nginx['process_status'] === 'running' ? 1 : 0,
+                $timestamp
+            );
+        }
+    }
+
+    private function appendApplicationProbeSamples(
+        array &$series,
+        array $data,
+        array $labels,
+        int $timestamp
+    ): void
+    {
+        foreach ([
+            'health',
+            'info',
+            'database',
+            'metrics',
+            'queue',
+            'scheduler',
+        ] as $probe)
+        {
+            $result = $data[$probe] ?? null;
+
+            if (!is_array($result))
+            {
+                continue;
+            }
+
+            $status = strtolower((string) ($result['status'] ?? 'unknown'));
+            $probeLabels = $labels + ['probe' => $probe];
+
+            $this->appendSample(
+                $series,
+                'nadi_application_probe_up',
+                $probeLabels,
+                in_array(
+                    $status,
+                    ['available', 'ok', 'healthy', 'up'],
+                    true
+                ) ? 1 : 0,
+                $timestamp
+            );
+
+            if (is_numeric($result['latency_ms'] ?? null))
+            {
+                $this->appendSample(
+                    $series,
+                    'nadi_application_probe_latency_milliseconds',
+                    $probeLabels,
+                    (float) $result['latency_ms'],
+                    $timestamp
+                );
+            }
+        }
+    }
+
+    private function appendSample(
+        array &$series,
+        string $metricName,
+        array $labels,
+        float $value,
+        int $timestamp
+    ): void
+    {
+        if (!is_finite($value))
+        {
+            return;
+        }
+
+        $safeLabels = [];
+
+        foreach ($labels as $key => $labelValue)
+        {
+            $safeValue = $this->safeLabelValue($labelValue);
+
+            if (
+                $safeValue === null
+                || !preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', (string) $key)
+            )
+            {
+                return;
+            }
+
+            $safeLabels[$key] = $safeValue;
+        }
+
+        $safeLabels['__name__'] = $metricName;
+        ksort($safeLabels);
+
+        $series[] = [
+            'labels' => $safeLabels,
+            'samples' => [
+                [
+                    'value' => $value,
+                    'timestamp' => $timestamp,
+                ],
+            ],
+        ];
+    }
+
+    private function safeLabelValue(mixed $value): ?string
+    {
+        if (!is_string($value) && !is_numeric($value) && !is_bool($value))
+        {
+            return null;
+        }
+
+        $value = (string) $value;
+
+        if (
+            $value === ''
+            || strlen($value) > 64
+            || preg_match('/[^A-Za-z0-9_.:\/:-]/', $value)
+        )
+        {
+            return null;
+        }
+
+        return $value;
     }
 
     private function nestedValue(array $data, string $path): mixed
