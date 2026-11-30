@@ -3,7 +3,7 @@
 namespace Tests\Unit\Services\Telemetry;
 
 use App\Services\Telemetry\LokiPushAdapter;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class LokiPushAdapterTest extends TestCase
 {
