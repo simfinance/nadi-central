@@ -88,7 +88,7 @@ class DeliverTelemetryOutboxCommand extends Command
                     }
                     else
                     {
-                        $dispatcher->fail(
+                        $failureRecorded = $dispatcher->fail(
                             $delivery->id,
                             $delivery->lease_token,
                             $result->errorCode,
@@ -97,6 +97,13 @@ class DeliverTelemetryOutboxCommand extends Command
                             $result->httpStatus
                         );
 
+                        if (!$failureRecorded)
+                        {
+                            report(new \\RuntimeException(
+                                'Outbox failure update lost its lease.'
+                            ));
+                        }
+
                         $failed++;
                     }
                 }
@@ -104,13 +111,20 @@ class DeliverTelemetryOutboxCommand extends Command
                 {
                     report($exception);
 
-                    $dispatcher->fail(
+                    $failureRecorded = $dispatcher->fail(
                         $delivery->id,
                         $delivery->lease_token,
                         'worker_exception',
                         'Telemetry backend worker failed.',
                         true
                     );
+
+                    if (!$failureRecorded)
+                    {
+                        report(new \\RuntimeException(
+                            'Outbox exception update lost its lease.'
+                        ));
+                    }
 
                     $failed++;
                 }
