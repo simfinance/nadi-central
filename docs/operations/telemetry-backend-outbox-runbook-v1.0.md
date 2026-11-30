@@ -1,0 +1,228 @@
+# NADI Central Telemetry Backend Outbox Runbook v1.0
+
+**Status:** Draft — non-production acceptance required  
+**Scope:** MySQL durable outbox, Prometheus Remote Write v1 and Loki Push API  
+**Safety:** This document does not authorize production changes.
+
+## 1. Architecture and acknowledgement boundary
+
+The Agent v1 request remains a JSON batch envelope. Central authenticates the Agent, validates the activation/capability scope, stores the batch/idempotency state and creates exactly one required outbox row per batch/backend in the same MySQL transaction.
+
+HTTP 200 is allowed only after that transaction commits successfully. Backend delivery occurs later in independent workers. Backend unavailability must not roll back an already-acknowledged Agent batch; it must remain visible as pending/retry state until delivered or quarantined.
+
+The existing protected Prometheus scrape endpoint remains available for current-state monitoring. It is not the historical replay mechanism.
+
+## 2. Backend worker processes
+
+Run one supervised process per backend. Use the deployment's approved service manager and a dedicated least-privilege Central runtime identity. Do not run as root.
+
+Prometheus worker:
+
+```sh
+php artisan nadi:telemetry-outbox:deliver prometheus --limit=25 --sleep=5
+```
+
+Loki worker (keep disabled until Loki acceptance and explicit enablement):
+
+```sh
+php artisan nadi:telemetry-outbox:deliver loki --limit=25 --sleep=5
+```
+
+A one-shot invocation can be used for controlled diagnosis:
+
+```sh
+php artisan nadi:telemetry-outbox:deliver prometheus --limit=25 --no-interaction
+```
+
+Do not start duplicate uncontrolled worker fleets. Worker count and concurrency must be load-tested against MySQL lock behavior, backend rate limits and the lease duration. HTTP timeout must be shorter than the lease; otherwise a slow backend response can outlive the lease and cause a safe duplicate delivery after recovery.
+
+The worker is at-least-once. A remote backend may accept a write while the worker loses the response or lease. Retries can therefore repeat delivery. Do not promise exactly-once backend semantics.
+
+## 3. Delivery states and recovery
+
+| State | Meaning | Operator response |
+|---|---|---|
+| pending | Newly committed delivery | Wait for worker |
+| processing | A worker owns an unexpired lease | Check worker process and lease age |
+| retry_wait | Transient failure scheduled for retry | Check backend connectivity and retry age |
+| delivered | Backend returned successful HTTP status and lease acknowledgement committed | No action |
+| quarantined | Permanent error, exhausted attempts or retry age | Inspect safe error code/status, correct root cause, then use approved replay procedure |
+
+Lease recovery must clear stale ownership, retry only while attempt and age budgets permit, and quarantine exhausted deliveries. A stale lease token must never acknowledge or mutate a delivery after lease expiry.
+
+Never edit outbox rows manually to mark delivery successful. Any replay/requeue tool must be audited and must preserve original batch/backend idempotency evidence.
+
+## 4. Health inspection
+
+Run:
+
+```sh
+php artisan nadi:telemetry-outbox:health
+```
+
+This reports counts grouped by backend and delivery state. Also inspect:
+
+- oldest pending/retry delivery age;
+- processing leases older than configured lease duration;
+- retry attempt distribution;
+- quarantined delivery count and last safe HTTP/error code;
+- Prometheus Remote Write and Loki HTTP error rates;
+- time from outbox creation to backend acknowledgement.
+
+Do not expose payload JSON, log messages, tokens, tenant identifiers or backend credentials in health output.
+
+The protected current-state Prometheus scrape endpoint remains:
+
+```
+GET /api/internal/prometheus/metrics
+```
+
+It requires the existing dedicated Bearer token. Keep the endpoint and scrape backend separate from Remote Write configuration.
+
+## 5. Prometheus Remote Write v1
+
+Configure the internal receiver URL in `NADI_PROMETHEUS_REMOTE_WRITE_URL`. The worker appends `/api/v1/write`. Configure authentication only where the receiver/proxy requires it; store token material in the approved secret store, never in Git.
+
+The request uses protobuf WriteRequest, Snappy block compression, `application/x-protobuf`, `Content-Encoding: snappy` and Remote Write version `0.1.0`. Source metric timestamps are taken from `observed_at` and represented in Unix milliseconds. The existing scrape exporter is not replaced.
+
+Only explicit field mappings and low-cardinality identity labels are permitted. Unknown fields and streams without verified collector/capability mappings must not be forwarded. Review every mapping against the actual Agent payload contract before enabling the corresponding collector.
+
+Non-production acceptance must use a real Prometheus instance started with Remote Write receiver enabled. Verify:
+1. an accepted metric sample can be queried;
+2. original observation time is preserved to the protocol's millisecond precision;
+3. server samples do not acquire application identity labels;
+4. application samples include the correct application identity;
+5. unknown/high-cardinality/sensitive values are not labels;
+6. duplicate retry behavior and out-of-order timestamp behavior are understood;
+7. receiver outage results in retry, recovery and eventual delivered/quarantined state.
+
+## 6. Loki Push API
+
+Configure `NADI_LOKI_PUSH_URL` to the internal Loki base URL. The worker appends `/loki/api/v1/push`. Configure optional tenant/auth values through the approved secret store. Do not publish the Loki listener externally.
+
+The default `NADI_TELEMETRY_LOGS_ENABLED=false` must remain false until the non-production log acceptance gate passes and an explicit rollout approval is recorded.
+
+Only currently supported log streams may be forwarded. Labels are restricted to stable low-cardinality identity fields. Volatile channel/context belongs in structured metadata or the sanitized log line, not Loki labels. Redaction must happen before data leaves the Agent and again in Central.
+
+Non-production acceptance must verify:
+1. valid log entries are queryable in Loki;
+2. timestamps preserve the source event time in nanoseconds;
+3. unsupported log/event streams are not sent;
+4. authorization headers, cookies, tokens, passwords and secrets are redacted;
+5. label count/cardinality stays within the agreed allowlist;
+6. outage/retry/recovery and duplicate delivery are observable;
+7. Loki retention removes logs according to the approved policy.
+
+## 7. Retention and deletion safeguards
+
+Retention is a global Central policy with per-data-type values. Final production values remain an explicit approval item.
+
+The policy must cover:
+- Prometheus TSDB metrics retention;
+- Loki chunk/index retention and compactor deletion;
+- MySQL telemetry batches and records;
+- outbox payload and delivery-state history;
+- idempotency records and sequence gaps;
+- events, alerts and notification logs;
+- approval/audit history.
+
+Do not delete a batch while a required outbox delivery is pending, processing or retryable. Delivered/quarantined outbox records may only be removed after the approved diagnostic/audit retention period and after dependent references are safe. Preserve idempotency/replay protection for at least the maximum Agent retry horizon. Never include audit/approval history in telemetry cleanup.
+
+The repository currently contains multiple MySQL cleanup implementations with different cutoff semantics. Do not enable a new cleanup schedule or replace the existing scheduled cleanup until one authoritative service, dependency ordering and all retention cutoffs are agreed and tested. Do not use destructive schema reset commands.
+
+## 8. Read-only production Loki audit procedure
+
+This is a read-only audit checklist. Execute only under an approved access session. Do not print environment files, compose secrets, auth headers, tenant credentials or full config contents.
+
+### 8.1 Discover service/container without changing it
+
+```sh
+date -Is
+hostnamectl
+systemctl list-units --type=service --all | grep -i loki || true
+docker ps --format '{{.Names}} {{.Image}} {{.Status}} {{.Ports}}' | grep -i loki || true
+podman ps --format '{{.Names}} {{.Image}} {{.Status}} {{.Ports}}' | grep -i loki || true
+ss -lntup
+```
+
+Do not assume a listener is Loki solely from its port number. Confirm process/container image and service identity with the infrastructure owner.
+
+### 8.2 Probe only a confirmed internal endpoint
+
+After identifying the actual private listener, use its verified localhost/internal address:
+
+```sh
+curl --fail --silent --show-error http://127.0.0.1:3100/ready
+curl --fail --silent --show-error http://127.0.0.1:3100/loki/api/v1/status/buildinfo
+```
+
+If the service uses a different port, TLS, reverse proxy, or authentication, substitute only the values confirmed by the infrastructure owner. Do not weaken TLS verification or expose the endpoint publicly to make the probe work.
+
+### 8.3 Record evidence
+
+Record only:
+- audit timestamp and host;
+- service/container name and image/version;
+- service active/running state;
+- listener binding/address class (loopback/private/public), without credentials;
+- readiness result and build-info version;
+- storage volume identity and free-space figures;
+- whether retention/compactor is configured (record status/values without secret fields);
+- TLS and authentication arrangement, without token values;
+- backup owner and last verified backup date.
+
+Do not install, restart, reconfigure, migrate data, enable push, change firewall/reverse proxy, or write a test log during this audit.
+
+## 9. Conditional installation and staged activation
+
+Only if the read-only audit proves Loki is absent, prepare a separate installation proposal with:
+- approved version/image digest;
+- internal-only bind address;
+- persistent volume and capacity sizing;
+- authentication/TLS and firewall review;
+- retention/compactor configuration;
+- backup/restore procedure;
+- resource limits and service supervision;
+- rollback procedure.
+
+Installation is a change, not part of the read-only audit. Obtain explicit change-window approval before applying it. Do not deploy on the production host from this runbook alone.
+
+After an approved internal installation or confirmation of an existing instance:
+1. test readiness/build info;
+2. send synthetic non-sensitive logs only in an isolated non-production tenant;
+3. verify query/readback, timestamp, labels, structured metadata and retention;
+4. inject service outage and restore it;
+5. verify outbox retries, lease recovery and quarantine;
+6. verify no logs arrive before valid activation or while logging capability is disabled;
+7. run the production read-only audit again and present evidence to the owner.
+
+Enable `NADI_TELEMETRY_LOGS_ENABLED=true` only after all gates pass and explicit owner approval is documented. Use staged rollout: one approved non-production application, then a small explicitly approved pilot, then gradual expansion with health/rollback thresholds. Never enable it implicitly via deployment defaults.
+
+## 10. Stop and rollback conditions
+
+Stop the worker or keep the backend disabled if:
+- required stream capability/collector is absent;
+- redaction cannot be demonstrated;
+- backend auth/TLS verification fails;
+- outbox backlog grows without bounded retry progress;
+- quarantine rises unexpectedly;
+- lease recovery causes repeated duplicates beyond tested behavior;
+- disk/retention/backup capacity is not verified;
+- Agent HTTP 200 can occur without all required outbox rows committed.
+
+Rollback means stop the relevant worker and disable that backend's delivery configuration while preserving committed outbox rows for investigation. Do not delete telemetry payloads or alter production service state without an approved recovery/change plan.
+
+## 11. Evidence record required before release
+
+Attach to the release PR:
+- Central commit SHA and migration test evidence;
+- CI job/test results;
+- Prometheus Remote Write real receiver test result;
+- Loki real Push API test result;
+- failure injection and lease/concurrency test result;
+- retention and deletion safety test result;
+- non-production Agent → Central → MySQL → backend acceptance record;
+- read-only production Loki audit report, clearly identifying whether the service exists;
+- owner approvals for any production installation or gradual log enablement.
+
+This runbook is not a production-ready declaration. The release remains on hold until every applicable gate has evidence.
