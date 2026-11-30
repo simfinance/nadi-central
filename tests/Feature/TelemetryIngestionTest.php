@@ -138,6 +138,29 @@ class TelemetryIngestionTest extends TestCase
                 ->where('agent_id', $this->agent->id)
                 ->count()
         );
+
+        $this->assertSame(
+            1,
+            DB::table('nadi_telemetry_outbox')
+                ->where('backend', 'prometheus')
+                ->count()
+        );
+
+        $outbox = DB::table('nadi_telemetry_outbox')
+            ->where('backend', 'prometheus')
+            ->first();
+
+        $outboxPayload = json_decode(
+            $outbox->payload,
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+
+        $this->assertSame(
+            $payload['records'][0]['observed_at'],
+            $outboxPayload['records'][0]['observed_at']
+        );
     }
 
     public function test_same_batch_id_with_different_payload_returns_conflict(): void

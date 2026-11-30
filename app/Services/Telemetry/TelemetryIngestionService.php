@@ -19,7 +19,8 @@ class TelemetryIngestionService
     private const MAX_RECORD_BYTES = 65536;
 
     public function __construct(
-        protected GrantSigner $signer
+        protected GrantSigner $signer,
+        protected TelemetryOutboxEnqueuer $outbox
     )
     {
     }
@@ -109,6 +110,7 @@ class TelemetryIngestionService
 
             $acceptedCount = 0;
             $duplicateCount = 0;
+            $outboxRecords = [];
 
             foreach ($payload['records'] as $record)
             {
@@ -249,6 +251,7 @@ class TelemetryIngestionService
                 );
 
                 $acceptedCount++;
+                $outboxRecords[] = $record;
             }
 
             $ack = [
@@ -275,6 +278,14 @@ class TelemetryIngestionService
                         JSON_THROW_ON_ERROR
                     ),
                 ]);
+
+            $this->outbox->enqueue(
+                $batchInternalId,
+                (string) $payload['batch_id'],
+                (string) $agent->id,
+                (string) $agent->server_id,
+                $outboxRecords
+            );
 
             return $ack;
         }, 3);
