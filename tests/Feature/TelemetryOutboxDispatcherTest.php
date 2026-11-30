@@ -54,15 +54,18 @@ class TelemetryOutboxDispatcherTest extends TestCase
         $secondId = $this->insertDelivery();
         $thirdId = $this->insertDelivery();
 
-        DB::table('nadi_telemetry_outbox')
-            ->whereIn('id', [$firstId, $secondId, $thirdId])
-            ->update([
-                'status' => 'processing',
-                'attempts' => 1,
-                'lease_token' => (string) Str::uuid(),
-                'lease_expires_at' => now('UTC')->subMinute(),
-                'first_attempted_at' => now('UTC')->subMinutes(2),
-            ]);
+        foreach ([$firstId, $secondId, $thirdId] as $index => $id)
+        {
+            DB::table('nadi_telemetry_outbox')
+                ->where('id', $id)
+                ->update([
+                    'status' => 'processing',
+                    'attempts' => 1,
+                    'lease_token' => (string) Str::uuid(),
+                    'lease_expires_at' => now('UTC')->subMinutes(3 - $index),
+                    'first_attempted_at' => now('UTC')->subMinutes(5),
+                ]);
+        }
 
         $claimed = app(TelemetryOutboxDispatcher::class)->claim(
             'prometheus',
