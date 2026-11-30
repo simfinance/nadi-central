@@ -48,6 +48,44 @@ class TelemetryOutboxDispatcherTest extends TestCase
         $this->assertSame($id, $claimed[0]->id);
     }
 
+    public function test_expired_lease_recovery_is_bounded_by_claim_limit(): void
+    {
+        $firstId = $this->insertDelivery();
+        $secondId = $this->insertDelivery();
+        $thirdId = $this->insertDelivery();
+
+        DB::table('nadi_telemetry_outbox')
+            ->whereIn('id', [$firstId, $secondId, $thirdId])
+            ->update([
+                'status' => 'processing',
+                'attempts' => 1,
+                'lease_token' => (string) Str::uuid(),
+                'lease_expires_at' => now('UTC')->subMinute(),
+                'first_attempted_at' => now('UTC')->subMinutes(2),
+            ]);
+
+        $claimed = app(TelemetryOutboxDispatcher::class)->claim(
+            'prometheus',
+            2
+        );
+
+        $this->assertCount(2, $claimed);
+        $this->assertSame(
+            1,
+            DB::table('nadi_telemetry_outbox')
+                ->where('id', $thirdId)
+                ->where('status', 'processing')
+                ->count()
+        );
+        $this->assertSame(
+            2,
+            DB::table('nadi_telemetry_outbox')
+                ->whereIn('id', [$firstId, $secondId])
+                ->where('status', 'processing')
+                ->count()
+        );
+    }
+
     public function test_retryable_failure_is_scheduled_and_terminal_failure_quarantined(): void
     {
         $id = $this->insertDelivery();
