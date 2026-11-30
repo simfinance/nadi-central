@@ -24,9 +24,6 @@ class PrometheusRemoteWriteAdapter
             'probe_up' => ['nadi_application_probe_up', 'gauge'],
             'probe_latency_ms' => ['nadi_application_probe_latency_milliseconds', 'gauge'],
         ],
-        'database_metrics' => [
-            'latency_ms' => ['laravel_db_connection_duration_seconds', 'gauge', 'scale' => 'milliseconds_to_seconds'],
-        ],
     ];
 
     public function deliver(array $payload): TelemetryBackendDeliveryResult
@@ -204,6 +201,15 @@ class PrometheusRemoteWriteAdapter
                     $data,
                     $labels,
                     $timestamp
+                );
+            }
+
+            if ($stream === 'database_metrics')
+            {
+                $this->appendDatabaseProbeSamples(
+                    $series,
+                    $record,
+                    $labels
                 );
             }
         }
@@ -454,6 +460,114 @@ class PrometheusRemoteWriteAdapter
                     (float) $result['latency_ms'],
                     $timestamp
                 );
+            }
+        }
+    }
+
+    private function appendDatabaseProbeSamples(
+        array &$series,
+        array $record,
+        array $labels
+    ): void
+    {
+        $state = $record['central_probe_state'] ?? null;
+
+        if (!is_array($state))
+        {
+            return;
+        }
+
+        $status = $state['status'] ?? null;
+
+        if (!in_array($status, ['ok', 'failed'], true))
+        {
+            return;
+        }
+
+        try
+        {
+            $timestamp = $this->timestampMilliseconds(
+                $state['observed_at'] ?? null
+            );
+        }
+        catch (RuntimeException $exception)
+        {
+            return;
+        }
+
+        $statusValue = $status === 'ok' ? 1.0 : 0.0;
+
+        $this->appendSample(
+            $series,
+            'laravel_db_connection_status',
+            $labels,
+            $statusValue,
+            $timestamp
+        );
+
+        $this->appendSample(
+            $series,
+            'laravel_db_query_success',
+            $labels,
+            $statusValue,
+            $timestamp
+        );
+
+        $latency = $state['latency_ms'] ?? null;
+
+        if (
+            is_numeric($latency)
+            && is_finite((float) $latency)
+            && (float) $latency >= 0
+        )
+        {
+            $this->appendSample(
+                $series,
+                'laravel_db_connection_duration_seconds',
+                $labels,
+                (float) $latency / 1000,
+                $timestamp
+            );
+        }
+
+        $failures = $state['failures_total'] ?? null;
+
+        if (
+            is_numeric($failures)
+            && is_finite((float) $failures)
+            && (float) $failures >= 0
+        )
+        {
+            $this->appendSample(
+                $series,
+                'laravel_db_probe_failures_total',
+                $labels,
+                (float) $failures,
+                $timestamp
+            );
+        }
+
+        $lastSuccessAt = $state['last_success_at'] ?? null;
+
+        if (is_string($lastSuccessAt) && trim($lastSuccessAt) !== '')
+        {
+            try
+            {
+                $lastSuccess = new \\DateTimeImmutable($lastSuccessAt);
+                $lastSuccessTimestamp = (float) $lastSuccess->format('U')
+                    + ((int) $lastSuccess->format('u') / 1000000);
+
+                $this->appendSample(
+                    $series,
+                    'laravel_db_last_success_timestamp',
+                    $labels,
+                    $lastSuccessTimestamp,
+                    $timestamp
+                );
+            }
+            catch (\\Throwable $exception)
+            {
+                // Invalid persisted timestamps are omitted rather than fabricated.
             }
         }
     }
