@@ -10,37 +10,22 @@ class PrometheusRemoteWriteAdapter
 {
     private const METRIC_FIELDS = [
         'server_metrics' => [
-            'cpu_percent' => ['nadi_server_cpu_usage_percent', 'gauge'],
-        ],
-        'nginx_metrics' => [
-            'active_connections' => ['nadi_nginx_connections', 'gauge', 'state' => 'active'],
-            'reading_connections' => ['nadi_nginx_connections', 'gauge', 'state' => 'reading'],
-            'writing_connections' => ['nadi_nginx_connections', 'gauge', 'state' => 'writing'],
-            'waiting_connections' => ['nadi_nginx_connections', 'gauge', 'state' => 'waiting'],
+            'cpu.usage_percent' => ['nadi_server_cpu_usage_percent', 'gauge'],
+            'memory.usage_percent' => ['nadi_server_memory_usage_percent', 'gauge'],
+            'memory.total_bytes' => ['nadi_server_memory_bytes', 'gauge', 'state' => 'total'],
+            'memory.used_bytes' => ['nadi_server_memory_bytes', 'gauge', 'state' => 'used'],
+            'memory.available_bytes' => ['nadi_server_memory_bytes', 'gauge', 'state' => 'available'],
+            'load_average.one_minute' => ['nadi_server_load_average', 'gauge', 'period' => '1m'],
+            'load_average.five_minutes' => ['nadi_server_load_average', 'gauge', 'period' => '5m'],
+            'load_average.fifteen_minutes' => ['nadi_server_load_average', 'gauge', 'period' => '15m'],
+            'uptime_seconds' => ['nadi_server_uptime_seconds', 'gauge'],
         ],
         'application_metrics' => [
-            'request_count' => ['nadi_application_requests_total', 'counter'],
-            'error_count' => ['nadi_application_errors_total', 'counter'],
-            'response_time_ms' => ['nadi_application_response_time_milliseconds', 'gauge'],
+            'probe_up' => ['nadi_application_probe_up', 'gauge'],
+            'probe_latency_ms' => ['nadi_application_probe_latency_milliseconds', 'gauge'],
         ],
         'database_metrics' => [
-            'latency_ms' => ['nadi_database_probe_duration_milliseconds', 'gauge'],
-        ],
-        'database_connections' => [
-            'connection_count' => ['nadi_database_connections', 'gauge'],
-        ],
-        'queue_metrics' => [
-            'pending_jobs' => ['nadi_queue_pending_jobs', 'gauge'],
-            'failed_jobs' => ['nadi_queue_failed_jobs', 'gauge'],
-            'worker_count' => ['nadi_queue_workers', 'gauge'],
-        ],
-        'scheduler_metrics' => [
-            'scheduled_tasks' => ['nadi_scheduler_tasks', 'gauge'],
-            'failed_tasks' => ['nadi_scheduler_failed_tasks', 'gauge'],
-        ],
-        'nginx_vhost_metrics' => [
-            'request_count' => ['nadi_nginx_vhost_requests_total', 'counter'],
-            'error_count' => ['nadi_nginx_vhost_errors_total', 'counter'],
+            'latency_ms' => ['laravel_db_connection_duration_seconds', 'gauge', 'scale' => 'milliseconds_to_seconds'],
         ],
     ];
 
@@ -169,15 +154,19 @@ class PrometheusRemoteWriteAdapter
 
             foreach ($fields as $field => $definition)
             {
-                $value = $data[$field] ?? null;
+                $value = $this->nestedValue($data, $field);
 
                 if (!is_numeric($value) || !is_finite((float) $value))
                 {
                     continue;
                 }
 
-                $metricLabels = $labels;
+                if (($definition['scale'] ?? null) === 'milliseconds_to_seconds')
+                {
+                    $value = (float) $value / 1000;
+                }
 
+                $metricLabels = $labels;
                 foreach (array_slice($definition, 2, null, true) as $label => $labelValue)
                 {
                     if (is_string($label))
@@ -209,6 +198,23 @@ class PrometheusRemoteWriteAdapter
             'body' => $this->snappyBlockEncode($protobuf),
             'protobuf' => $protobuf,
         ];
+    }
+
+    private function nestedValue(array $data, string $path): mixed
+    {
+        $value = $data;
+
+        foreach (explode('.', $path) as $segment)
+        {
+            if (!is_array($value) || !array_key_exists($segment, $value))
+            {
+                return null;
+            }
+
+            $value = $value[$segment];
+        }
+
+        return $value;
     }
 
     private function stableLabels(
