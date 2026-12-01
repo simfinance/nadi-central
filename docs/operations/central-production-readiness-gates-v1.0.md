@@ -2,7 +2,7 @@
 
 **Status:** Not production-approved  
 **Last reviewed:** 1 December 2026  
-**Source baseline:** `main` at `fcf00fbbf2a48616d77b828a30082dec0d93e188`  
+**Source baseline:** `main` at `520c9cc8e195eb15fde2ed0e19155fa00fed1fe0`  
 **Purpose:** Evidence-based release gate for Central deployment
 
 > This document records repository evidence and remaining release gates. It does not authorize production changes.
@@ -11,9 +11,9 @@
 
 The current `main` branch includes the Central telemetry transactional outbox, independent Prometheus Remote Write and Loki Push delivery adapters/workers, retry and quarantine handling, lease-guarded acknowledgement/failure updates, and Central-side mappings for server, application, database, queue and scheduler metrics.
 
-CI evidence from PR #16/#17 includes the outbox migration, PHP automated tests, two-connection MySQL concurrency coverage, Prometheus Remote Write and Loki Push receiver integration, retry-age quarantine and expired-lease regression coverage. These CI results do **not** establish a completed Agent-to-Central non-production trial or production readiness.
+The latest verified `main` head is `520c9cc8e195eb15fde2ed0e19155fa00fed1fe0`. Central CI run #163 completed successfully for this exact push commit: both `php-tests` and `telemetry-backend-integration` passed. The PHP job applied the baseline schema and all migrations, ran automated tests, checked Agent Ed25519 compatibility, validated Prometheus alert rules and verified a real Prometheus scrape. The backend integration job verified real Prometheus Remote Write and Loki Push against pinned CI receivers. See [Central CI run #163](https://github.com/simfinance/nadi-central/actions/runs/46594713097). These CI results do **not** establish a completed Agent-to-Central non-production trial or production readiness.
 
-The current `main` head is `fcf00fbbf2a48616d77b828a30082dec0d93e188`. PR #1, #16 and #17 are merged. PR #19 promoted the telemetry delivery work to `main`; PR #21 added a fail-closed release-manifest signing-key fingerprint check. The Central release manifest now declares Agent `0.7.6-rc.1`; this is a manifest declaration, not proof that the complete Agent installation and activation trial has passed.
+The current `main` head is `520c9cc8e195eb15fde2ed0e19155fa00fed1fe0`. PR #1, #16 and #17 are merged. PR #19 promoted the telemetry delivery work to `main`; PR #21 added a fail-closed release-manifest signing-key fingerprint check. The Central release manifest now declares Agent `0.7.6-rc.1`; this is a manifest declaration, not proof that the complete Agent installation and activation trial has passed.
 
 No production server, database, Prometheus, Loki, Alertmanager, DNS, TLS endpoint, secret store or backup system has been accessed or changed as part of this repository review.
 
@@ -31,12 +31,12 @@ No production server, database, Prometheus, Loki, Alertmanager, DNS, TLS endpoin
 | Delivery recovery | Lease claim, stale lease recovery, guarded acknowledgement/failure, bounded retry with jitter and quarantine | Implemented; regression CI evidence recorded |
 | Outbox retention dependency | Legacy batch cleanup is guarded against deleting batches still referenced by outbox delivery evidence | Regression test added; retention policy still open |
 | Prometheus scrape exporter | Protected current-state exporter remains separate from Remote Write delivery and rechecks current authorization | PHP and real Prometheus CI evidence recorded |
-| Queue/scheduler mapping | Central outbox and Remote Write mappings include `queue_metrics` and `scheduler_metrics` with fixed field allowlists | Present in main; exact-commit CI status was not found in this review |
+| Queue/scheduler mapping | Central outbox and Remote Write mappings include `queue_metrics` and `scheduler_metrics` with fixed field allowlists | Present in main; automated tests passed in CI run #163 on the current main head |
 | Release manifest signing | Central checks the configured public-key DER SHA-256 fingerprint against the Agent-pinned trust anchor before signing | PR #21 merged; unit tests added |
 | Log activation default | `NADI_TELEMETRY_LOGS_ENABLED=false` remains the default | Verified in `.env.example` and config |
 | Production infrastructure | Runtime, database schema, TLS, firewall, backup, secret store and backend endpoints have not been verified on the target environment | Not verified |
 
-Relevant merged Central changes include PR #1 (capability enforcement), PR #16 (transactional outbox), PR #17 (backend delivery workers), PR #19 (release promotion) and PR #21 (release-manifest signing-key fingerprint guard). The queue/scheduler mapping is present in main at commit `17d075b77652ebe05e992644ca8e8e6542a4159b`; this review did not find a CI run or combined commit status for that exact commit, so do not record its tests as CI-passed without additional evidence.
+Relevant merged Central changes include PR #1 (capability enforcement), PR #16 (transactional outbox), PR #17 (backend delivery workers), PR #19 (release promotion) and PR #21 (release-manifest signing-key fingerprint guard). The queue/scheduler mapping is present in main at commit `17d075b77652ebe05e992644ca8e8e6542a4159b`. Subsequent Central CI run #163 passed on current main head `520c9cc8e195eb15fde2ed0e19155fa00fed1fe0`; its PHP automated-test step therefore covers the queue/scheduler changes included in that head.
 
 ## 3. Blocking gates
 
