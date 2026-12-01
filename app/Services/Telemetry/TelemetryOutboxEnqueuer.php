@@ -11,6 +11,8 @@ class TelemetryOutboxEnqueuer
         'server_metrics',
         'application_metrics',
         'database_metrics',
+        'queue_metrics',
+        'scheduler_metrics',
     ];
 
     private const LOKI_STREAMS = [
