@@ -119,6 +119,8 @@ Before enabling logs in any environment:
 
 Central must not infer Agent or Bridge completion from Central-side stream mappings or manifest metadata.
 
+Central-side enrollment and credential foundations are also present in main: one-use enrollment-token validation, server/Agent/application registration, hashed Agent and application credentials, Agent credential rotation delivery/retrieval/acknowledgement, and Activation Grant issuance/revocation/acknowledgement services. This is source-level evidence only; it does not replace non-production lifecycle acceptance.
+
 The Central capability registry and backend mapping now include queue and scheduler metric streams. Their actual production depends on compatible Agent/Bridge producers, valid activation grants and the corresponding application endpoints. The actual Agent binary, installer, Laravel package, systemd runtime, non-root permissions, multi-application isolation and activation acknowledgement must be verified in a disposable non-production host.
 
 The Central release manifest currently declares Agent `0.7.6-rc.1`. Confirm the published artifact, checksum, signature/trust-anchor behavior and compatibility before using it in a trial. No Agent or Bridge repository changes are part of this Central work.
@@ -192,7 +194,9 @@ No alert receiver or notification destination was contacted.
 
 The Agent Side Monitoring Specification states that marking a command `delivered` before Agent acknowledgement is insufficient to guarantee recoverable delivery. This command channel is separate from the telemetry backend outbox.
 
-Until Agent command receipt/acknowledgement, retry, timeout and expiry are implemented and verified:
+Central main exposes `POST /api/v1/nadi/agent/commands/{commandId}/ack`. The endpoint validates Agent ownership, expiry and delivered state, and supports an idempotent acknowledgement replay. The Central endpoint is present; the Agent-side command receipt/ack client and handler have not been verified by this Central review.
+
+Until the complete Agent command receipt/acknowledgement, retry, timeout and expiry lifecycle is implemented and verified:
 - Do not use Central commands for production remediation or business-service operations.
 - Treat command delivery as at-least-once/repeated delivery, not exactly-once.
 - Require idempotent command handlers and explicit expiry before any non-production command test.
