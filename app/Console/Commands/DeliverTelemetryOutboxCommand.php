@@ -99,7 +99,7 @@ class DeliverTelemetryOutboxCommand extends Command
 
                         if (!$failureRecorded)
                         {
-                            report(new \\RuntimeException(
+                            report(new \RuntimeException(
                                 'Outbox failure update lost its lease.'
                             ));
                         }
@@ -121,7 +121,7 @@ class DeliverTelemetryOutboxCommand extends Command
 
                     if (!$failureRecorded)
                     {
-                        report(new \\RuntimeException(
+                        report(new \RuntimeException(
                             'Outbox exception update lost its lease.'
                         ));
                     }
