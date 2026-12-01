@@ -83,6 +83,61 @@ class TelemetryIngestionTest extends TestCase
         );
     }
 
+    public function test_queue_and_scheduler_metrics_are_enqueued_for_prometheus(): void
+    {
+        $payload = $this->makeBatch([
+            $this->makeRecord(
+                'queue_metrics',
+                1,
+                [
+                    'status' => 'ok',
+                    'pending_jobs' => 7,
+                    'jobs_processed_total' => 120,
+                    'jobs_failed_total' => 3,
+                ],
+                null,
+                (string) Str::uuid()
+            ),
+            $this->makeRecord(
+                'scheduler_metrics',
+                2,
+                [
+                    'status' => 'ok',
+                    'tasks_finished_total' => 42,
+                    'tasks_failed_total' => 2,
+                ],
+                null,
+                (string) Str::uuid()
+            ),
+        ]);
+
+        app(TelemetryIngestionService::class)->ingest(
+            $payload,
+            $this->agent
+        );
+
+        $delivery = DB::table('nadi_telemetry_outbox')
+            ->where('backend', 'prometheus')
+            ->first();
+
+        $this->assertNotNull($delivery);
+
+        $outboxPayload = json_decode(
+            $delivery->payload,
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+
+        $streams = array_column($outboxPayload['records'], 'stream');
+        sort($streams);
+
+        $this->assertSame(
+            ['queue_metrics', 'scheduler_metrics'],
+            $streams
+        );
+    }
+
     public function test_identical_batch_replay_does_not_duplicate_records(): void
     {
         $payload = $this->makeBatch([
