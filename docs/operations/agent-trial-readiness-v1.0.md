@@ -26,19 +26,24 @@ The trial is observability-only. It must not execute operational commands, chang
 
 ## 2. Cross-repository implementation status
 
-The status below is based on repository/PR records inspected on 30 November 2026. CI success is source validation, not an end-to-end Agent trial.
+The Agent and Laravel Bridge status below is a historical snapshot from repository/PR records inspected on 30 November 2026 and has not been re-audited as part of this Central-only update. The Central status is updated against main on 1 December 2026. CI success is source validation, not an end-to-end Agent trial.
 
 ### 2.1 NADI Central — simfinance/nadi-central
 
+**Current source baseline:** `main` at `fcf00fbbf2a48616d77b828a30082dec0d93e188` before the documentation-only PR #22 merge.
+
 | Item | Evidence observed | Trial implication |
 |---|---|---|
-| PR #1 — telemetry capability enforcement and acknowledged grants | Open Draft; CI run #46329229294 completed successfully, including PHP tests, baseline schema import, all migrations, Agent Ed25519 compatibility, Prometheus alert validation, and real Prometheus scrape. No PR review recorded. | Code validation exists; approval and integration evidence remain outstanding. |
-| PR #16 — transactional telemetry outbox | Open; CI run #46338365879 completed successfully, including PHP tests, baseline schema import, all migrations, Ed25519 compatibility, alert validation, and real Prometheus scrape. No PR review recorded. | Outbox implementation is validated in CI; dependency must be reviewed and accepted before downstream integration. |
-| PR #17 — backend delivery workers | Open Draft; head `4ac20e07c33beabcda0d9489a5ed43e044662243`; CI run #46367121352 completed successfully. Both PHP and backend integration jobs passed, including real Prometheus Remote Write and Loki Push receiver integration. No PR review recorded. | Worker code is CI-validated; failure-injection and full Agent-to-Central-to-backend acceptance remain required. PR #17 depends on PR #16. |
-| Agent batch acceptance | Current implementation contract uses the Agent v1 JSON batch envelope, batch/idempotency identity, and sequence handling. Central returns acceptance only after its durable transaction. | Verify this exact contract against the pinned Agent build; do not substitute JSONL+gzip or alter the envelope during trial without an approved contract change. |
-| Logging | Central log ingestion is disabled by default. | Keep disabled for initial trial. |
+| PR #1 — telemetry capability enforcement and acknowledged grants | Merged to main. | Central capability authorization and acknowledged Activation Grant foundations are in the current source baseline; actual Agent activation E2E remains outstanding. |
+| PR #16 — transactional telemetry outbox | Merged to main. | Central commits required backend outbox rows with accepted telemetry in the ingestion transaction. Non-production Agent-to-Central acceptance remains outstanding. |
+| PR #17 — backend delivery workers | Merged to main. | Prometheus Remote Write and Loki Push adapters/workers, lease recovery, retry and quarantine are present. Receiver CI is not a substitute for actual Agent-to-Central-to-backend acceptance. |
+| PR #19 — telemetry delivery promotion | Merged to main. | The Central telemetry delivery implementation is promoted to main. |
+| PR #21 — release-manifest signing-key fingerprint guard | Merged to main. | Central verifies the configured release public-key fingerprint before signing a release manifest. Actual artifact trust and Agent verification remain trial gates. |
+| PR #22 — Central readiness/runbook reconciliation | Merged as a documentation-only change on 1 December 2026. | Central operational documentation now reflects the current outbox, worker and stream-mapping implementation. |
+| Agent batch acceptance | Central accepts the JSON batch envelope and commits batch/idempotency state plus required outbox records transactionally before returning acceptance. | Verify exact wire compatibility against the pinned Agent build; the written Agent specification's JSONL+gzip description still needs an approved contract decision. |
+| Logging | `NADI_TELEMETRY_LOGS_ENABLED=false` remains the default. | Keep disabled for the initial metrics-only trial. |
 
-PR dependency order remains PR #1 → PR #16 → PR #17. Do not merge dependent PRs out of order or without required review/approval.
+The former Central dependency order PR #1 → PR #16 → PR #17 is complete. Do not interpret merged Central PRs or CI results as approval to install an Agent, enable logs, or deploy to production.
 
 ### 2.2 NADI Agent — simfinance/nadi-agent
 
@@ -153,7 +158,8 @@ A trial may begin only when every applicable gate below has evidence attached to
 | Blocker | Evidence missing / condition | Required closure |
 |---|---|---|
 | Release trust | Agent RC artifacts are unsigned CI builds; no approved signed Agent/helper release artifact was evidenced. | Produce and verify signed artifacts and trust chain. |
-| PR governance | Relevant Central, Agent, and Bridge PRs remain open; no PR reviews were recorded in this inspection. | Complete technical review and required owner approval; preserve dependency order. |
+| Central source integration | Central implementation PRs #1, #16, #17, #19 and #21 are merged; PR #22 documentation reconciliation is merged. | Central source integration is complete for these changes; actual non-production lifecycle acceptance remains required. |
+| Agent/Bridge release governance | Agent and Laravel Bridge PR status in this document is a 30 November 2026 snapshot and was not re-audited in this Central-only update. | The respective repository owner must verify current PR/release status before pinning trial artifacts. |
 | Full installer host proof | CI covers source/package checks, but privileged Ubuntu/systemd, trusted helper bootstrap, and end-to-end rollback are not proven on a disposable supported host. | Run controlled non-production host acceptance. |
 | Bridge provisioning | Installer-managed per-application identity, credential path, activation-state path, and runtime UID boundary need host-level proof. | Complete and verify provisioning without silently editing application configuration. |
 | Network allowlist | Actual Central source/NAT IP and trial host reachability are not evidenced. | Infrastructure verifies the exact source IP and HTTPS route. |
