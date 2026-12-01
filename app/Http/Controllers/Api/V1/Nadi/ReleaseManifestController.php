@@ -13,6 +13,8 @@ class ReleaseManifestController extends Controller
 
     private const KEY_ID = 'nadi-agent-release-2026-01';
 
+    private const EXPECTED_PUBLIC_KEY_SHA256 = '91d063a323ffb7feaad3e4bf39d750ec339b2206b74f762d11e1f291267a49e1';
+
     public function show(): Response
     {
         try
@@ -75,6 +77,14 @@ class ReleaseManifestController extends Controller
                 || !defined('OPENSSL_KEYTYPE_ED25519')
                 || $keyDetails['type'] !== OPENSSL_KEYTYPE_ED25519
             )
+            {
+                return $this->signingUnavailable();
+            }
+
+            if (!ReleaseManifestKeyVerifier::matchesFingerprint(
+                $keyDetails,
+                self::EXPECTED_PUBLIC_KEY_SHA256
+            ))
             {
                 return $this->signingUnavailable();
             }
