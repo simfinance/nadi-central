@@ -24,6 +24,15 @@ class PrometheusRemoteWriteAdapter
             'probe_up' => ['nadi_application_probe_up', 'gauge'],
             'probe_latency_ms' => ['nadi_application_probe_latency_milliseconds', 'gauge'],
         ],
+        'queue_metrics' => [
+            'pending_jobs' => ['nadi_application_queue_pending_jobs', 'gauge'],
+            'jobs_processed_total' => ['nadi_application_queue_jobs_processed_total', 'counter'],
+            'jobs_failed_total' => ['nadi_application_queue_jobs_failed_total', 'counter'],
+        ],
+        'scheduler_metrics' => [
+            'tasks_finished_total' => ['nadi_application_scheduler_tasks_finished_total', 'counter'],
+            'tasks_failed_total' => ['nadi_application_scheduler_tasks_failed_total', 'counter'],
+        ],
     ];
 
     public function deliver(array $payload): TelemetryBackendDeliveryResult
@@ -210,6 +219,16 @@ class PrometheusRemoteWriteAdapter
                     $series,
                     $record,
                     $labels
+                );
+            }
+
+            if ($stream === 'scheduler_metrics')
+            {
+                $this->appendSchedulerHeartbeatSample(
+                    $series,
+                    $data,
+                    $labels,
+                    $timestamp
                 );
             }
         }
@@ -462,6 +481,24 @@ class PrometheusRemoteWriteAdapter
                 );
             }
         }
+    }
+
+    private function appendSchedulerHeartbeatSample(
+        array &$series,
+        array $data,
+        array $labels,
+        int $timestamp
+    ): void
+    {
+        $status = strtolower((string) ($data['status'] ?? 'unknown'));
+
+        $this->appendSample(
+            $series,
+            'nadi_application_scheduler_heartbeat_observed',
+            $labels,
+            $status === 'ok' ? 1.0 : 0.0,
+            $timestamp
+        );
     }
 
     private function appendDatabaseProbeSamples(

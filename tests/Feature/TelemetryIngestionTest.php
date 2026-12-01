@@ -83,6 +83,74 @@ class TelemetryIngestionTest extends TestCase
         );
     }
 
+    public function test_queue_and_scheduler_metrics_are_enqueued_for_prometheus(): void
+    {
+        $batchInternalId = (string) Str::uuid();
+        $batchId = (string) Str::uuid();
+
+        DB::table('nadi_telemetry_batches')->insert([
+            'id' => $batchInternalId,
+            'agent_id' => $this->agent->id,
+            'batch_id' => $batchId,
+            'protocol_version' => '1',
+            'payload_hash' => str_repeat('b', 64),
+            'sent_at' => now('UTC'),
+            'received_at' => now('UTC'),
+            'batch_status' => 'accepted',
+            'record_count' => 2,
+            'created_at' => now('UTC'),
+        ]);
+
+        app(\App\Services\Telemetry\TelemetryOutboxEnqueuer::class)->enqueue(
+            $batchInternalId,
+            $batchId,
+            $this->agent->id,
+            $this->agent->server_id,
+            [
+                [
+                    'stream' => 'queue_metrics',
+                    'application_id' => (string) Str::uuid(),
+                    'data' => [
+                        'status' => 'ok',
+                        'pending_jobs' => 7,
+                        'jobs_processed_total' => 120,
+                        'jobs_failed_total' => 3,
+                    ],
+                ],
+                [
+                    'stream' => 'scheduler_metrics',
+                    'application_id' => (string) Str::uuid(),
+                    'data' => [
+                        'status' => 'ok',
+                        'tasks_finished_total' => 42,
+                        'tasks_failed_total' => 2,
+                    ],
+                ],
+            ]
+        );
+
+        $delivery = DB::table('nadi_telemetry_outbox')
+            ->where('backend', 'prometheus')
+            ->first();
+
+        $this->assertNotNull($delivery);
+
+        $outboxPayload = json_decode(
+            $delivery->payload,
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+
+        $streams = array_column($outboxPayload['records'], 'stream');
+        sort($streams);
+
+        $this->assertSame(
+            ['queue_metrics', 'scheduler_metrics'],
+            $streams
+        );
+    }
+
     public function test_identical_batch_replay_does_not_duplicate_records(): void
     {
         $payload = $this->makeBatch([

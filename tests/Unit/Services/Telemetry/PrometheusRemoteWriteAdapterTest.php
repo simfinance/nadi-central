@@ -237,6 +237,94 @@ class PrometheusRemoteWriteAdapterTest extends TestCase
 
         $this->assertSame([], $request['timeseries']);
     }
+
+    public function test_queue_and_scheduler_metrics_use_fixed_field_allowlists(): void
+    {
+        $adapter = new PrometheusRemoteWriteAdapter();
+        $request = $adapter->buildWriteRequest([
+            'server_id' => 'server-123',
+            'agent_id' => 'agent-123',
+            'records' => [
+                [
+                    'stream' => 'queue_metrics',
+                    'application_id' => 'application-123',
+                    'observed_at' => '2026-11-30T00:00:00Z',
+                    'data' => [
+                        'data' => [
+                            'status' => 'ok',
+                            'pending_jobs' => 7,
+                            'jobs_processed_total' => 120,
+                            'jobs_failed_total' => 3,
+                            'untrusted_field' => 'must-not-be-exported',
+                        ],
+                    ],
+                ],
+                [
+                    'stream' => 'scheduler_metrics',
+                    'application_id' => 'application-123',
+                    'observed_at' => '2026-11-30T00:00:01Z',
+                    'data' => [
+                        'data' => [
+                            'status' => 'ok',
+                            'tasks_finished_total' => 42,
+                            'tasks_failed_total' => 2,
+                            'untrusted_field' => 'must-not-be-exported',
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        $samples = [];
+
+        foreach ($request['timeseries'] as $timeSeries)
+        {
+            $samples[$timeSeries['labels']['__name__']] = [
+                'labels' => $timeSeries['labels'],
+                'sample' => $timeSeries['samples'][0],
+            ];
+        }
+
+        $this->assertSame(
+            7.0,
+            $samples['nadi_application_queue_pending_jobs']['sample']['value']
+        );
+        $this->assertSame(
+            120.0,
+            $samples['nadi_application_queue_jobs_processed_total']['sample']['value']
+        );
+        $this->assertSame(
+            3.0,
+            $samples['nadi_application_queue_jobs_failed_total']['sample']['value']
+        );
+        $this->assertSame(
+            42.0,
+            $samples['nadi_application_scheduler_tasks_finished_total']['sample']['value']
+        );
+        $this->assertSame(
+            2.0,
+            $samples['nadi_application_scheduler_tasks_failed_total']['sample']['value']
+        );
+        $this->assertSame(
+            1.0,
+            $samples['nadi_application_scheduler_heartbeat_observed']['sample']['value']
+        );
+
+        foreach ($request['timeseries'] as $timeSeries)
+        {
+            $this->assertSame(
+                'application-123',
+                $timeSeries['labels']['application_id']
+            );
+            $this->assertArrayNotHasKey(
+                'untrusted_field',
+                $timeSeries['labels']
+            );
+        }
+
+        $this->assertCount(6, $request['timeseries']);
+    }
+
     public function test_database_probe_state_maps_all_five_baseline_metrics(): void
     {
         $adapter = new PrometheusRemoteWriteAdapter();
