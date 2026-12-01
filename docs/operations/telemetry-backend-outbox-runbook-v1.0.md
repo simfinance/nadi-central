@@ -1,16 +1,18 @@
 # NADI Central Telemetry Backend Outbox Runbook v1.0
 
 **Status:** Draft — non-production acceptance required  
+**Last reviewed:** 1 December 2026  
 **Scope:** MySQL durable outbox, Prometheus Remote Write v1 and Loki Push API  
+**Source baseline:** Central `main` after PR #16/#17 and queue/scheduler mapping  
 **Safety:** This document does not authorize production changes.
 
 ## 1. Architecture and acknowledgement boundary
 
-The Agent v1 request remains a JSON batch envelope. Central authenticates the Agent, validates the activation/capability scope, stores the batch/idempotency state and creates exactly one required outbox row per batch/backend in the same MySQL transaction.
+The Agent v1 request remains a JSON batch envelope. Central authenticates the Agent, validates the activation/capability scope, stores the batch/idempotency state and creates the required outbox row for each enabled backend with mapped records in the same MySQL transaction.
 
 HTTP 200 is allowed only after that transaction commits successfully. Backend delivery occurs later in independent workers. Backend unavailability must not roll back an already-acknowledged Agent batch; it must remain visible as pending/retry state until delivered or quarantined.
 
-The existing protected Prometheus scrape endpoint remains available for current-state monitoring. It is not the historical replay mechanism.
+The existing protected Prometheus scrape endpoint remains available for current-state monitoring. It is not the historical replay mechanism. Prometheus Remote Write uses the durable outbox path.
 
 ## 2. Backend worker processes
 
@@ -61,7 +63,6 @@ php artisan nadi:telemetry-outbox:health
 ```
 
 This reports counts grouped by backend and delivery state. Also inspect:
-
 - oldest pending/retry delivery age;
 - processing leases older than configured lease duration;
 - retry attempt distribution;
@@ -96,7 +97,7 @@ The Master Architecture specification defines five database metrics:
 - `laravel_db_probe_failures_total`;
 - `laravel_db_query_success`.
 
-The backend-worker implementation now carries a Central-derived `central_probe_state` snapshot alongside each accepted database probe record in the transactional outbox payload. This is internal delivery metadata; the Agent JSON batch envelope and the persisted Agent record remain unchanged.
+The backend-worker implementation carries a Central-derived `central_probe_state` snapshot alongside each accepted database probe record in the transactional outbox payload. This is internal delivery metadata; the Agent JSON batch envelope and the persisted Agent record remain unchanged. This implementation is merged into Central main; it is not a claim of production acceptance.
 
 The five baseline mappings are:
 - `laravel_db_connection_status`: 1 when the latest persisted probe status is `ok`, otherwise 0;
@@ -105,7 +106,26 @@ The five baseline mappings are:
 - `laravel_db_probe_failures_total`: persisted cumulative failure counter;
 - `laravel_db_query_success`: 1 when the latest persisted `SELECT 1` probe status is `ok`, otherwise 0.
 
-The connection-status and query-success gauges intentionally use the same source status because the current probe contract exposes one `SELECT 1` result, not two independent outcomes. Each emitted sample uses the persisted latest probe observation timestamp, not the Central ingestion time. The mapping is implemented in the PR branch and covered by unit tests; it is not yet a claim of production acceptance. End-to-end Agent → Central → MySQL → Prometheus acceptance, outage/retry recovery, and source-contract verification remain release gates.
+The connection-status and query-success gauges intentionally use the same source status because the current probe contract exposes one `SELECT 1` result, not two independent outcomes. Each emitted sample uses the persisted latest probe observation timestamp, not the Central ingestion time.
+
+### 5.2 Queue and scheduler metric mapping
+
+Central main includes fixed-field mappings for these application-scoped streams:
+
+| Stream | Input field | Prometheus metric | Type |
+|---|---|---|---|
+| `queue_metrics` | `pending_jobs` | `nadi_application_queue_pending_jobs` | Gauge |
+| `queue_metrics` | `jobs_processed_total` | `nadi_application_queue_jobs_processed_total` | Counter |
+| `queue_metrics` | `jobs_failed_total` | `nadi_application_queue_jobs_failed_total` | Counter |
+| `scheduler_metrics` | `tasks_finished_total` | `nadi_application_scheduler_tasks_finished_total` | Counter |
+| `scheduler_metrics` | `tasks_failed_total` | `nadi_application_scheduler_tasks_failed_total` | Counter |
+| `scheduler_metrics` | `status` | `nadi_application_scheduler_heartbeat_observed` | Gauge: 1 for `ok`, otherwise 0 |
+
+The adapter ignores fields outside the fixed mapping and keeps the application identity label. This proves only Central-side enqueue/mapping behavior. It does not prove that a particular Agent/Bridge release produces these records correctly; verify the actual producer and activation capability before relying on these metrics.
+
+The queue/scheduler implementation adds regression tests for outbox enqueue and field mapping. This document does not record a CI pass for the exact queue/scheduler commit because no corresponding workflow run or combined commit status was found during this review.
+
+### 5.3 Non-production acceptance
 
 Non-production acceptance must use a real Prometheus instance started with Remote Write receiver enabled. Verify:
 1. an accepted metric sample can be queried;
@@ -116,13 +136,15 @@ Non-production acceptance must use a real Prometheus instance started with Remot
 6. duplicate retry behavior and out-of-order timestamp behavior are understood;
 7. receiver outage results in retry, recovery and eventual delivered/quarantined state.
 
+CI receiver integration is not a substitute for Agent-to-Central-to-MySQL-to-Prometheus acceptance in the target non-production environment.
+
 ## 6. Loki Push API
 
 Configure `NADI_LOKI_PUSH_URL` to the internal Loki base URL. The worker appends `/loki/api/v1/push`. Configure optional tenant/auth values through the approved secret store. Do not publish the Loki listener externally.
 
 The default `NADI_TELEMETRY_LOGS_ENABLED=false` must remain false until the non-production log acceptance gate passes and an explicit rollout approval is recorded.
 
-Only currently supported log streams may be forwarded. Labels are restricted to stable low-cardinality identity fields. Volatile channel/context belongs in structured metadata or the sanitized log line, not Loki labels. Redaction must happen before data leaves the Agent and again in Central.
+The Central adapter currently supports only `nginx_error_logs` and `application_logs`. Labels are restricted to stable low-cardinality identity fields. Volatile channel/context belongs in structured metadata or the sanitized log line, not Loki labels. Central redaction is applied before push; the Agent must also redact before data leaves the client server.
 
 Non-production acceptance must verify:
 1. valid log entries are queryable in Loki;
@@ -132,6 +154,8 @@ Non-production acceptance must verify:
 5. label count/cardinality stays within the agreed allowlist;
 6. outage/retry/recovery and duplicate delivery are observable;
 7. Loki retention removes logs according to the approved policy.
+
+The adapter, outbox path and worker are implemented in Central main, and CI includes a Loki Push receiver integration test. This is not a production enablement or an actual Agent end-to-end acceptance result.
 
 ## 7. Retention and deletion safeguards
 
@@ -146,7 +170,7 @@ The policy must cover:
 - events, alerts and notification logs;
 - approval/audit history.
 
-Do not delete a batch while a required outbox delivery is pending, processing or retryable. Delivered/quarantined outbox records may only be removed after the approved diagnostic/audit retention period and after dependent references are safe. Preserve idempotency/replay protection for at least the maximum Agent retry horizon. Never include audit/approval history in telemetry cleanup.
+Do not delete a batch while a required outbox delivery is pending, processing or retryable. The legacy batch cleanup now guards batches that still have outbox references. Delivered/quarantined outbox records may only be removed after the approved diagnostic/audit retention period and after dependent references are safe. Preserve idempotency/replay protection for at least the maximum Agent retry horizon. Never include audit/approval history in telemetry cleanup.
 
 The repository currently contains multiple MySQL cleanup implementations with different cutoff semantics. Do not enable a new cleanup schedule or replace the existing scheduled cleanup until one authoritative service, dependency ordering and all retention cutoffs are agreed and tested. Do not use destructive schema reset commands.
 
@@ -176,7 +200,7 @@ curl --fail --silent --show-error http://127.0.0.1:3100/ready
 curl --fail --silent --show-error http://127.0.0.1:3100/loki/api/v1/status/buildinfo
 ```
 
-If the service uses a different port, TLS, reverse proxy, or authentication, substitute only the values confirmed by the infrastructure owner. Do not weaken TLS verification or expose the endpoint publicly to make the probe work.
+If the service uses a different port, TLS, reverse proxy or authentication, substitute only the values confirmed by the infrastructure owner. Do not weaken TLS verification or expose the endpoint publicly to make the probe work.
 
 ### 8.3 Record evidence
 
@@ -191,7 +215,7 @@ Record only:
 - TLS and authentication arrangement, without token values;
 - backup owner and last verified backup date.
 
-Do not install, restart, reconfigure, migrate data, enable push, change firewall/reverse proxy, or write a test log during this audit.
+Do not install, restart, reconfigure, migrate data, enable push, change firewall/reverse proxy or write a test log during this audit.
 
 ## 9. Conditional installation and staged activation
 
