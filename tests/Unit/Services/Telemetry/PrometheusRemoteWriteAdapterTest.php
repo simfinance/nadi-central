@@ -237,6 +237,7 @@ class PrometheusRemoteWriteAdapterTest extends TestCase
 
         $this->assertSame([], $request['timeseries']);
     }
+
     public function test_queue_and_scheduler_metrics_use_fixed_field_allowlists(): void
     {
         $adapter = new PrometheusRemoteWriteAdapter();
