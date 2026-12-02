@@ -18,6 +18,17 @@ class ReleaseManifestController extends Controller
 
     public function show(): Response
     {
+        if (! config('nadi.release_manifest.enabled', false))
+        {
+            return response()->json([
+                'success' => false,
+                'message' => 'Agent release distribution is disabled until the release assets are published and verified.',
+            ], 503, [
+                'Cache-Control' => 'no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
         try
         {
             $manifest = [

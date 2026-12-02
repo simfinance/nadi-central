@@ -1,0 +1,26 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+class ReleaseManifestControllerTest extends TestCase
+{
+    public function test_release_manifest_is_disabled_by_default(): void
+    {
+        config([
+            'nadi.release_manifest.enabled' => false,
+        ]);
+
+        $response = $this->getJson('/api/v1/nadi/releases/manifest');
+
+        $response
+            ->assertStatus(503)
+            ->assertJson([
+                'success' => false,
+                'message' => 'Agent release distribution is disabled until the release assets are published and verified.',
+            ])
+            ->assertHeader('Cache-Control', 'no-store')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+    }
+}
