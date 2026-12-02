@@ -1,6 +1,17 @@
 <?php
 
 return [
+    'mfa' => [
+        'totp_window_steps' => (int) env(
+            'NADI_MFA_TOTP_WINDOW_STEPS',
+            2
+        ),
+        'totp_clock_offset_seconds' => (int) env(
+            'NADI_MFA_TOTP_CLOCK_OFFSET_SECONDS',
+            0
+        ),
+    ],
+
     'release_manifest' => [
         'enabled' => (bool) env(
             'NADI_AGENT_RELEASE_MANIFEST_ENABLED',
