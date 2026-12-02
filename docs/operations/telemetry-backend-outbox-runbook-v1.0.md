@@ -1,9 +1,9 @@
 # NADI Central Telemetry Backend Outbox Runbook v1.0
 
 **Status:** Draft — non-production acceptance required  
-**Last reviewed:** 1 December 2026  
+**Last reviewed:** 2 December 2026  
 **Scope:** MySQL durable outbox, Prometheus Remote Write v1 and Loki Push API  
-**Source baseline:** Central `main` after PR #16/#17 and queue/scheduler mapping  
+**Source baseline:** Central `main` at `9d8d4ce589547e718d323b4a8ee5e97007f8888b`  
 **Safety:** This document does not authorize production changes.
 
 ## 1. Architecture and acknowledgement boundary
@@ -159,20 +159,53 @@ The adapter, outbox path and worker are implemented in Central main, and CI incl
 
 ## 7. Retention and deletion safeguards
 
-Retention is a global Central policy with per-data-type values. Final production values remain an explicit approval item.
+Retention is a global Central policy with configurable per-data-type values. The global policy is approved; final numeric values remain an explicit owner approval item.
 
-The policy must cover:
-- Prometheus TSDB metrics retention;
-- Loki chunk/index retention and compactor deletion;
-- MySQL telemetry batches and records;
-- outbox payload and delivery-state history;
-- idempotency records and sequence gaps;
+The policy covers:
+- Prometheus TSDB metrics retention, configured on Prometheus;
+- Loki chunk/index retention and compactor deletion, configured on Loki;
+- MySQL telemetry records and HTTP events;
+- telemetry outbox payload and delivery-state evidence;
+- idempotency keys and batch acknowledgements;
+- sequence gaps and Central health snapshots;
 - events, alerts and notification logs;
-- approval/audit history.
+- approval/audit history, which is excluded from telemetry cleanup.
 
-Do not delete a batch while a required outbox delivery is pending, processing or retryable. The legacy batch cleanup now guards batches that still have outbox references. Delivered/quarantined outbox records may only be removed after the approved diagnostic/audit retention period and after dependent references are safe. Preserve idempotency/replay protection for at least the maximum Agent retry horizon. Never include audit/approval history in telemetry cleanup.
+### 7.1 Authoritative cleanup path
 
-The repository currently contains multiple MySQL cleanup implementations with different cutoff semantics. Do not enable a new cleanup schedule or replace the existing scheduled cleanup until one authoritative service, dependency ordering and all retention cutoffs are agreed and tested. Do not use destructive schema reset commands.
+The scheduled command `nadi:telemetry-retention-cleanup` runs daily at 02:30 and uses `App\\Services\\TelemetryRetentionCleanupService`. The compatibility command `nadi:telemetry:prune` delegates to the same service. There is no longer a second cleanup implementation with different timestamp semantics.
+
+### 7.2 Delivery and deletion order
+
+- Telemetry records remain while any associated outbox delivery is pending, processing, or retryable.
+- A record becomes eligible only after all associated outbox deliveries are terminal (`delivered` or `quarantined`) and the terminal timestamp is older than the record's configured retention cutoff.
+- Outbox cleanup only deletes `delivered` rows with an old `delivered_at` or `quarantined` rows with an old `quarantined_at`. Pending, processing, and retry-wait rows are never eligible.
+- Batch cleanup waits until telemetry records, HTTP request events, and outbox references are absent.
+- Idempotency keys are deleted only when no matching telemetry record or HTTP event remains.
+- Unresolved telemetry gaps and audit/approval history are never deleted by this cleanup.
+
+### 7.3 Agent replay horizon gate
+
+Set `NADI_AGENT_REPLAY_HORIZON_HOURS` only after the maximum Agent retry/replay horizon is defined and approved from the actual Agent contract. Leave it blank while that decision is open.
+
+The Central outbox setting `NADI_TELEMETRY_OUTBOX_MAX_RETRY_AGE_HOURS` controls Central-to-backend delivery retries; it is **not** the Agent-to-Central replay horizon.
+
+Before deleting idempotency keys, batch acknowledgements, or terminal outbox evidence, the cleanup requires:
+1. A valid positive `NADI_AGENT_REPLAY_HORIZON_HOURS`.
+2. The corresponding `telemetry_record_keys`, `telemetry_batches`, or `telemetry_outbox` retention policy to be at least that many hours (`retention_days × 24`).
+3. A terminal delivery timestamp older than the configured outbox retention cutoff for outbox deletion.
+
+If the horizon is missing/invalid or a policy is shorter than the horizon, cleanup reports a `blocked_*` status, logs a warning, and deletes nothing from that protected data type. No default horizon is invented.
+
+Configure `telemetry_outbox` through the Central retention policy page when its approved value is available. The cleanup supports a dry run:
+
+```sh
+php artisan nadi:telemetry-retention-cleanup --dry-run
+php artisan nadi:telemetry:prune
+```
+
+Review the per-data-type status, eligible count, and deleted count. Do not use destructive schema reset commands.
+
 
 ## 8. Read-only production Loki audit procedure
 

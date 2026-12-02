@@ -1,8 +1,8 @@
 # NADI Central Production Readiness Gates v1.0
 
 **Status:** Not production-approved  
-**Last reviewed:** 1 December 2026  
-**Source baseline:** `main` at `520c9cc8e195eb15fde2ed0e19155fa00fed1fe0`  
+**Last reviewed:** 2 December 2026  
+**Source baseline:** `main` at `9d8d4ce589547e718d323b4a8ee5e97007f8888b`  
 **Purpose:** Evidence-based release gate for Central deployment
 
 > This document records repository evidence and remaining release gates. It does not authorize production changes.
@@ -11,9 +11,9 @@
 
 The current `main` branch includes the Central telemetry transactional outbox, independent Prometheus Remote Write and Loki Push delivery adapters/workers, retry and quarantine handling, lease-guarded acknowledgement/failure updates, and Central-side mappings for server, application, database, queue and scheduler metrics.
 
-The latest verified `main` head is `520c9cc8e195eb15fde2ed0e19155fa00fed1fe0`. Central CI run #163 completed successfully for this exact push commit: both `php-tests` and `telemetry-backend-integration` passed. The PHP job applied the baseline schema and all migrations, ran automated tests, checked Agent Ed25519 compatibility, validated Prometheus alert rules and verified a real Prometheus scrape. The backend integration job verified real Prometheus Remote Write and Loki Push against pinned CI receivers. See [Central CI run #163](https://github.com/simfinance/nadi-central/actions/runs/46594713097). These CI results do **not** establish a completed Agent-to-Central non-production trial or production readiness.
+The current source baseline is `main` at `9d8d4ce589547e718d323b4a8ee5e97007f8888b`. Central CI run #167 completed successfully for this exact commit: both `php-tests` and `telemetry-backend-integration` passed. The PHP job imported the approved baseline schema, applied all migrations, ran the full automated test suite (including retention replay-horizon and quarantine safety cases), checked Agent Ed25519 compatibility, validated Prometheus alert rules and verified a real Prometheus scrape. The backend integration job verified Prometheus Remote Write and Loki Push against pinned CI receivers. See [Central CI run #167](https://github.com/simfinance/nadi-central/actions/runs/46786491690). The preceding cleanup and command commits also passed CI runs #165 and #166. These CI results do **not** establish a completed Agent-to-Central non-production trial or production readiness.
 
-The current `main` head is `520c9cc8e195eb15fde2ed0e19155fa00fed1fe0`. PR #1, #16 and #17 are merged. PR #19 promoted the telemetry delivery work to `main`; PR #21 added a fail-closed release-manifest signing-key fingerprint check. The Central release manifest now declares Agent `0.7.6-rc.1`; this is a manifest declaration, not proof that the complete Agent installation and activation trial has passed.
+The current `main` head at the reviewed source baseline is `9d8d4ce589547e718d323b4a8ee5e97007f8888b`. PR #1, #16 and #17 are merged. PR #19 promoted the telemetry delivery work to `main`; PR #21 added a fail-closed release-manifest signing-key fingerprint check. The Central release manifest now declares Agent `0.7.6-rc.1`; this is a manifest declaration, not proof that the complete Agent installation and activation trial has passed.
 
 No production server, database, Prometheus, Loki, Alertmanager, DNS, TLS endpoint, secret store or backup system has been accessed or changed as part of this repository review.
 
@@ -29,7 +29,7 @@ No production server, database, Prometheus, Loki, Alertmanager, DNS, TLS endpoin
 | Prometheus Remote Write | Protobuf WriteRequest, Snappy block compression, explicit field mapping, stable labels and source observation timestamps | Adapter/worker implemented; CI receiver integration recorded |
 | Loki Push | Loki Push API adapter, restricted streams/labels, redaction, structured metadata and source event timestamps | Adapter/worker implemented; CI receiver integration recorded |
 | Delivery recovery | Lease claim, stale lease recovery, guarded acknowledgement/failure, bounded retry with jitter and quarantine | Implemented; regression CI evidence recorded |
-| Outbox retention dependency | Legacy batch cleanup is guarded against deleting batches still referenced by outbox delivery evidence | Regression test added; retention policy still open |
+| Outbox and staging retention | Pending/retryable delivery protects its telemetry records; terminal outbox rows and batch/idempotency cleanup require per-type policy plus an explicit Agent replay horizon | Implemented; CI #165–#167 passed; production horizon/value approval remains open |
 | Prometheus scrape exporter | Protected current-state exporter remains separate from Remote Write delivery and rechecks current authorization | PHP and real Prometheus CI evidence recorded |
 | Queue/scheduler mapping | Central outbox and Remote Write mappings include `queue_metrics` and `scheduler_metrics` with fixed field allowlists | Present in main; automated tests passed in CI run #163 on the current main head |
 | Release manifest signing | Central checks the configured public-key DER SHA-256 fingerprint against the Agent-pinned trust anchor before signing | PR #21 merged; unit tests added |
@@ -55,9 +55,10 @@ The Central manifest declares Agent `0.7.6-rc.1` and pins AMD64/ARM64 artifact c
 
 ### 3.2 Agent/Central wire format
 
-The written Agent Side Monitoring Specification describes metrics/log batches as JSONL+gzip. The Central ingestion implementation and the previously inspected Agent sender use a JSON batch envelope with `Content-Type: application/json`.
+The approved Central telemetry backend delivery ADR v1.0 decides that protocol v1 retains the JSON batch envelope with `Content-Type: application/json`, matching the inspected Agent sender and Central receiver.
 
-This written-specification versus implementation discrepancy remains a protocol decision. Resolve it through an approved, versioned contract and compatibility matrix before production rollout. Do not silently change either side's wire format.
+The JSONL+gzip description in the Agent Side Monitoring Specification is a documentation mismatch, not an unresolved v1 transport decision. Do not silently change either deployed side. A future JSONL+gzip transport requires a separately versioned protocol and compatibility rollout. Actual Agent-binary-to-Central acceptance is still required before production.
+
 
 ### 3.3 Prometheus scrape and Remote Write
 
@@ -155,24 +156,28 @@ No production schema was inspected.
 
 ### 3.8 Retention and recovery
 
-The outbox dependency guard protects telemetry batches that still have backend delivery evidence from legacy cleanup. This is a safety improvement, not a final retention policy.
+Central now has one authoritative MySQL cleanup implementation: `App\\Services\\TelemetryRetentionCleanupService`, scheduled daily at 02:30 through `nadi:telemetry-retention-cleanup`. The legacy `nadi:telemetry:prune` command delegates to that same service; the former alternate `observed_at` implementation no longer has independent deletion logic.
 
-The repository still has overlapping MySQL cleanup implementations with different cutoff semantics:
-- the scheduled cleanup uses `created_at` for raw telemetry records/events and includes Central health snapshots;
-- the alternate cleanup uses `observed_at` for records/events and does not include Central health snapshots; its command is not scheduled in the inspected `routes/console.php`;
-- operational ownership and the authoritative cleanup path remain unresolved.
+Deletion safeguards now enforce the approved delivery lifecycle:
+- Telemetry records are retained while any associated outbox delivery is pending, processing, or retryable.
+- A record is eligible only after every associated delivery is terminal (`delivered` or `quarantined`) and its terminal timestamp is older than the record policy cutoff.
+- Outbox cleanup only deletes terminal rows after the configured `telemetry_outbox` retention period measured from `delivered_at` or `quarantined_at`. Pending, processing, and retry-wait rows are never eligible.
+- Batch cleanup waits until dependent telemetry records, HTTP events, and outbox rows are absent.
+- Idempotency-key, batch-acknowledgement, and terminal-outbox deletion are blocked unless `NADI_AGENT_REPLAY_HORIZON_HOURS` is a valid positive integer and the corresponding per-data-type retention period is at least that long.
+- Audit/approval history remains outside telemetry cleanup, and unresolved telemetry gaps remain protected.
+- Prometheus TSDB and Loki compactor retention remain backend-specific.
 
-Do not switch cleanup commands or remove outbox evidence until one authoritative service, dependency ordering and cutoffs are approved and tested.
+The replay-horizon setting intentionally has no default. The Agent Side Monitoring Specification defines retry/backoff behavior but does not define a maximum Agent replay horizon. The Central outbox's 72-hour backend retry-age setting is not the Agent replay horizon and must not be substituted for it. Until the Agent replay horizon and per-data-type values are explicitly approved, the cleanup reports blocked policies and preserves batch/idempotency/outbox evidence rather than guessing.
 
 Before production:
-- Approve one retention taxonomy for metrics, logs, events, outbox payload/delivery history, idempotency, sequence gaps, alerts, notification logs and audit history.
+- Approve the Agent maximum replay horizon and configure `NADI_AGENT_REPLAY_HORIZON_HOURS` accordingly.
+- Approve the global per-data-type retention values and verify that key, batch, and outbox values are not shorter than the replay horizon.
 - Map metrics retention to Prometheus TSDB and logs retention to Loki compactor.
-- Verify pending, processing and retryable outbox deliveries cannot lose their referenced batch.
+- Test cleanup, terminal delivery, replay, and backup/restore with production-like data.
 - Preserve audit/approval history outside telemetry cleanup.
-- Preserve idempotency/replay protection for at least the maximum Agent retry horizon.
-- Test cleanup and backup/restore with production-like data.
 
-Final retention values remain an explicit owner decision. Do not invent or change them.
+The global configurable policy is approved; final numeric retention values and the Agent replay horizon remain explicit owner decisions. Do not invent or change them.
+
 
 ### 3.9 Alerts and operator visibility
 
@@ -224,7 +229,7 @@ Save timestamps, release SHAs, non-secret configuration hashes, test inputs and 
 
 ## 5. Production deployment gates
 
-- [ ] Owner approves remaining delivery/ACK and wire-format decisions.
+- [ ] Agent-side command receipt/acknowledgement, retry, timeout and expiry contract is approved before operational command use.
 - [ ] Prometheus Remote Write non-production Agent-to-Central readback and outage/recovery acceptance passed.
 - [ ] Loki real non-production readback, redaction, outage/recovery and retention acceptance passed before enabling logs.
 - [ ] Agent and Laravel Bridge release versions are explicitly pinned and their actual artifacts/installers are verified.
@@ -236,7 +241,7 @@ Save timestamps, release SHAs, non-secret configuration hashes, test inputs and 
 - [ ] TLS, firewall, reverse proxy, request-size limits and rate limits reviewed.
 - [ ] Secrets stored outside source control with least privilege.
 - [ ] Scheduler, queue worker, process supervision and log rotation verified.
-- [ ] One authoritative retention cleanup path and all retention values approved.
+- [ ] Agent replay horizon and per-data-type MySQL/backend retention values are explicitly approved and verified; cleanup safety gates remain fail-closed until then.
 - [ ] Alert delivery and incident runbooks tested.
 - [ ] Retention and backup/restore tests passed.
 - [ ] Rollout, rollback and forward-fix plan approved.
