@@ -15,15 +15,23 @@ class TelemetryRetentionService
     {
         $results = $this->cleanupService->run();
         $deleted = [];
+        $hasEnabledPolicy = false;
 
         foreach ($results as $dataType => $result)
         {
             $deleted[$dataType] = $result['deleted'] ?? 0;
+
+            if (($result['status'] ?? null) !== 'skipped')
+            {
+                $hasEnabledPolicy = true;
+            }
         }
 
         return [
-            'status' => 'completed',
-            'message' => 'Telemetry retention cleanup completed using the authoritative cleanup service.',
+            'status' => $hasEnabledPolicy ? 'completed' : 'skipped',
+            'message' => $hasEnabledPolicy
+                ? 'Telemetry retention cleanup completed using the authoritative cleanup service.'
+                : 'No enabled retention policies found.',
             'deleted' => $deleted,
             'results' => $results,
         ];

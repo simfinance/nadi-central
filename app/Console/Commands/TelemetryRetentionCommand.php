@@ -10,7 +10,7 @@ class TelemetryRetentionCommand extends Command
 {
     protected $signature = 'nadi:telemetry:prune';
 
-    protected $description = 'Remove expired NADI telemetry data according to retention policies.';
+    protected $description = 'Run the authoritative NADI telemetry retention cleanup service.';
 
     public function handle(
         TelemetryRetentionService $service
@@ -29,11 +29,15 @@ class TelemetryRetentionCommand extends Command
 
             $this->info($result['message']);
 
-            foreach ($result['deleted'] as $dataType => $count)
+            foreach ($result['results'] as $dataType => $policyResult)
             {
-                $this->line(
-                    $dataType . ': ' . $count . ' rows deleted'
-                );
+                $this->line(sprintf(
+                    '%s | %s | Eligible: %d | Deleted: %d',
+                    $dataType,
+                    $policyResult['status'],
+                    $policyResult['eligible'] ?? 0,
+                    $policyResult['deleted'] ?? 0
+                ));
             }
 
             return self::SUCCESS;
