@@ -60,6 +60,9 @@ return [
             'NADI_TELEMETRY_OUTBOX_MAX_RETRY_AGE_HOURS',
             72
         ),
+        'agent_replay_horizon_hours' => env(
+            'NADI_AGENT_REPLAY_HORIZON_HOURS'
+        ),
         'lease_seconds' => (int) env(
             'NADI_TELEMETRY_OUTBOX_LEASE_SECONDS',
             60

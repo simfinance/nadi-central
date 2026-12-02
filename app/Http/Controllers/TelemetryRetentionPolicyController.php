@@ -27,6 +27,10 @@ class TelemetryRetentionPolicyController extends Controller
             'label' => 'Telemetry Batches',
             'description' => 'Ingestion batch acknowledgements and metadata.',
         ],
+        'telemetry_outbox' => [
+            'label' => 'Telemetry Outbox',
+            'description' => 'Terminal backend delivery payloads and delivery evidence.',
+        ],
         'telemetry_gaps' => [
             'label' => 'Telemetry Gaps',
             'description' => 'Resolved telemetry sequence gaps. Unresolved gaps are preserved.',

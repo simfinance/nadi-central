@@ -22,6 +22,10 @@ class TelemetryRetentionServiceTest extends TestCase
         $this->createRetentionPolicy('telemetry_records', 30);
         $this->createRetentionPolicy('telemetry_batches', 30);
 
+        config([
+            'nadi.telemetry_outbox.agent_replay_horizon_hours' => 72,
+        ]);
+
         $result = app(TelemetryRetentionService::class)->prune();
 
         $this->assertSame('completed', $result['status']);
@@ -42,6 +46,10 @@ class TelemetryRetentionServiceTest extends TestCase
         $fixture = $this->createTelemetryFixture(false);
 
         $this->createRetentionPolicy('telemetry_batches', 30);
+
+        config([
+            'nadi.telemetry_outbox.agent_replay_horizon_hours' => 72,
+        ]);
 
         $result = app(TelemetryRetentionService::class)->prune();
 
@@ -84,10 +92,18 @@ class TelemetryRetentionServiceTest extends TestCase
             'updated_at' => $now,
         ]);
 
+        config([
+            'nadi.telemetry_outbox.agent_replay_horizon_hours' => 72,
+        ]);
+
         $result = app(TelemetryRetentionService::class)->prune();
 
-        $this->assertSame(1, $result['deleted']['telemetry_records']);
+        $this->assertSame(0, $result['deleted']['telemetry_records']);
         $this->assertSame(0, $result['deleted']['telemetry_batches']);
+
+        $this->assertDatabaseHas('nadi_telemetry_records', [
+            'id' => $fixture['record_internal_id'],
+        ]);
 
         $this->assertDatabaseHas('nadi_telemetry_batches', [
             'id' => $fixture['batch_internal_id'],
@@ -181,7 +197,7 @@ class TelemetryRetentionServiceTest extends TestCase
             'data' => json_encode([
                 'cpu_percent' => 25.5,
             ], JSON_THROW_ON_ERROR),
-            'created_at' => $currentTime,
+            'created_at' => $expiredRecord ? $expiredAt : $currentTime,
         ]);
 
         $recordKeyInternalId = (string) Str::uuid();
@@ -247,7 +263,10 @@ class TelemetryRetentionServiceTest extends TestCase
 
         $result = app(TelemetryRetentionCleanupService::class)->run();
 
-        $this->assertSame('completed', $result['telemetry_record_keys']['status']);
+        $this->assertSame(
+            'blocked_missing_agent_replay_horizon',
+            $result['telemetry_record_keys']['status']
+        );
         $this->assertSame(0, $result['telemetry_record_keys']['deleted']);
 
         $this->assertDatabaseHas('nadi_telemetry_record_keys', [
