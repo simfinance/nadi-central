@@ -173,7 +173,7 @@ The policy covers:
 
 ### 7.1 Authoritative cleanup path
 
-The scheduled command `nadi:telemetry-retention-cleanup` runs daily at 02:30 and uses `App\\Services\\TelemetryRetentionCleanupService`. The compatibility command `nadi:telemetry:prune` delegates to the same service. There is no longer a second cleanup implementation with different timestamp semantics.
+The scheduled command `nadi:telemetry-retention-cleanup` runs daily at 02:30 and uses `App\Services\TelemetryRetentionCleanupService`. The compatibility command `nadi:telemetry:prune` delegates to the same service. There is no longer a second cleanup implementation with different timestamp semantics.
 
 ### 7.2 Delivery and deletion order
 

@@ -156,7 +156,7 @@ No production schema was inspected.
 
 ### 3.8 Retention and recovery
 
-Central now has one authoritative MySQL cleanup implementation: `App\\Services\\TelemetryRetentionCleanupService`, scheduled daily at 02:30 through `nadi:telemetry-retention-cleanup`. The legacy `nadi:telemetry:prune` command delegates to that same service; the former alternate `observed_at` implementation no longer has independent deletion logic.
+Central now has one authoritative MySQL cleanup implementation: `App\Services\TelemetryRetentionCleanupService`, scheduled daily at 02:30 through `nadi:telemetry-retention-cleanup`. The legacy `nadi:telemetry:prune` command delegates to that same service; the former alternate `observed_at` implementation no longer has independent deletion logic.
 
 Deletion safeguards now enforce the approved delivery lifecycle:
 - Telemetry records are retained while any associated outbox delivery is pending, processing, or retryable.
