@@ -31,9 +31,23 @@ class TotpService
             return null;
         }
 
-        $currentStep = intdiv(time(), self::PERIOD);
+        $clockOffsetSeconds = max(
+            -86400,
+            min(86400, (int) config('nadi.mfa.totp_clock_offset_seconds', 0))
+        );
+        $windowSteps = max(
+            0,
+            min(10, (int) config('nadi.mfa.totp_window_steps', 2))
+        );
+        $currentStep = intdiv(time() + $clockOffsetSeconds, self::PERIOD);
+        $steps = range($currentStep - $windowSteps, $currentStep + $windowSteps);
 
-        for ($step = $currentStep - 1; $step <= $currentStep + 1; $step++)
+        usort($steps, function (int $left, int $right) use ($currentStep): int
+        {
+            return abs($left - $currentStep) <=> abs($right - $currentStep);
+        });
+
+        foreach ($steps as $step)
         {
             if ($step < 0 || ($lastAcceptedStep !== null && $step <= $lastAcceptedStep))
             {
