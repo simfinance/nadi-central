@@ -31,7 +31,7 @@ class MfaController extends Controller
     public function verify(Request $request, TotpService $totp): RedirectResponse
     {
         $request->validate([
-            'code' => ['required', 'string', 'regex:/^(?:[0-9]{6}|[A-Fa-f0-9]{10})$/'],
+            'code' => ['required', 'string', 'regex:/^(?:[0-9]{6}|[A-Fa-f0-9]{20})$/'],
         ]);
 
         $user = $this->pendingUser($request);
