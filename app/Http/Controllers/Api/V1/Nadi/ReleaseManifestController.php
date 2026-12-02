@@ -44,14 +44,14 @@ class ReleaseManifestController extends Controller
                         'architecture' => 'amd64',
                         'filename' => 'nadi-agent-linux-amd64',
                         'url' => 'https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-agent-linux-amd64',
-                        'sha256' => '3909b9b061c7878e3b877c5339b7e6d49a29fe13f6208258fb17069ed3a320ae',
+                        'sha256' => '1cff133e6031cf8654e3b1970f643739f071565a126c1e457fdb75bc5b20c9ee',
                     ],
                     [
                         'os' => 'linux',
                         'architecture' => 'arm64',
                         'filename' => 'nadi-agent-linux-arm64',
                         'url' => 'https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-agent-linux-arm64',
-                        'sha256' => '92cc572a83d551d40a89c7e86426f163ba2ae7455c674371d229df22ac781e76',
+                        'sha256' => 'd8b39463b4b02645095977a534896eb768489c7c752478b8328e3a0118342046',
                     ],
                 ],
             ];
