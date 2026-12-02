@@ -197,14 +197,15 @@ Before deleting idempotency keys, batch acknowledgements, or terminal outbox evi
 
 If the horizon is missing/invalid or a policy is shorter than the horizon, cleanup reports a `blocked_*` status, logs a warning, and deletes nothing from that protected data type. No default horizon is invented.
 
-Configure `telemetry_outbox` through the Central retention policy page when its approved value is available. The cleanup supports a dry run:
+Configure `telemetry_outbox` through the Central retention policy page when its approved value is available.
+
+Preview eligible rows without deleting them:
 
 ```sh
 php artisan nadi:telemetry-retention-cleanup --dry-run
-php artisan nadi:telemetry:prune
 ```
 
-Review the per-data-type status, eligible count, and deleted count. Do not use destructive schema reset commands.
+Review the per-data-type status, eligible count, and deleted count. The compatibility command `php artisan nadi:telemetry:prune` performs execution and has no dry-run option; do not use it for preflight. Run it only in an approved cleanup window after reviewing the dry-run output and confirming the replay-horizon configuration. Do not use destructive schema reset commands.
 
 
 ## 8. Read-only production Loki audit procedure
