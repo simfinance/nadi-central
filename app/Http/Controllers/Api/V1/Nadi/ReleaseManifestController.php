@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Controllers\\Api\\V1\\Nadi;
+namespace App\Http\Controllers\Api\V1\Nadi;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Services\\Release\\ReleaseManifestKeyVerifier;
-use Illuminate\\Support\\Facades\\Log;
-use Symfony\\Component\\HttpFoundation\\Response;
+use App\Http\Controllers\Controller;
+use App\Services\Release\ReleaseManifestKeyVerifier;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class ReleaseManifestController extends Controller
