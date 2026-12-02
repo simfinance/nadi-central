@@ -115,6 +115,32 @@ class TelemetryRetentionServiceTest extends TestCase
         ]);
     }
 
+    public function test_record_key_cleanup_is_blocked_when_policy_is_shorter_than_agent_replay_horizon(): void
+    {
+        $fixture = $this->createTelemetryFixture(true);
+
+        DB::table('nadi_telemetry_records')
+            ->where('id', $fixture['record_internal_id'])
+            ->delete();
+
+        $this->createRetentionPolicy('telemetry_record_keys', 1);
+
+        config([
+            'nadi.telemetry_outbox.agent_replay_horizon_hours' => 72,
+        ]);
+
+        $result = app(TelemetryRetentionService::class)->prune();
+
+        $this->assertSame(
+            'blocked_retention_shorter_than_agent_replay_horizon',
+            $result['results']['telemetry_record_keys']['status']
+        );
+
+        $this->assertDatabaseHas('nadi_telemetry_record_keys', [
+            'id' => $fixture['record_key_internal_id'],
+        ]);
+    }
+
     private function createTelemetryFixture(bool $expiredRecord): array
     {
         $server = NadiServer::create([

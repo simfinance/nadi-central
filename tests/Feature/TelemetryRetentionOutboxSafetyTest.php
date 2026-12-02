@@ -195,6 +195,81 @@ class TelemetryRetentionOutboxSafetyTest extends TestCase
         ]);
     }
 
+    public function test_outbox_cleanup_is_blocked_when_policy_is_shorter_than_agent_replay_horizon(): void
+    {
+        config([
+            'nadi.telemetry_outbox.agent_replay_horizon_hours' => 72,
+        ]);
+
+        $fixture = $this->createBatchFixture();
+        $expired = now('UTC')->subDays(45)->format('Y-m-d H:i:s.u');
+
+        $this->createOutbox(
+            $fixture['batch_id'],
+            'delivered',
+            $expired
+        );
+        $this->createPolicy('telemetry_outbox', 1);
+
+        $result = app(TelemetryRetentionCleanupService::class)->run();
+
+        $this->assertSame(
+            'blocked_retention_shorter_than_agent_replay_horizon',
+            $result['telemetry_outbox']['status']
+        );
+
+        $this->assertDatabaseHas('nadi_telemetry_outbox', [
+            'batch_id' => $fixture['batch_id'],
+            'status' => 'delivered',
+        ]);
+    }
+
+    public function test_quarantined_outbox_is_terminal_and_can_be_pruned_after_approved_retention(): void
+    {
+        config([
+            'nadi.telemetry_outbox.agent_replay_horizon_hours' => 72,
+        ]);
+
+        $fixture = $this->createBatchFixture();
+        $expired = now('UTC')->subDays(45)->format('Y-m-d H:i:s.u');
+
+        $this->createOutbox(
+            $fixture['batch_id'],
+            'quarantined',
+            $expired
+        );
+        $this->createPolicy('telemetry_outbox', 30);
+
+        $result = app(TelemetryRetentionCleanupService::class)->run();
+
+        $this->assertSame(1, $result['telemetry_outbox']['deleted']);
+
+        $this->assertDatabaseMissing('nadi_telemetry_outbox', [
+            'batch_id' => $fixture['batch_id'],
+        ]);
+    }
+
+    public function test_invalid_agent_replay_horizon_blocks_batch_cleanup(): void
+    {
+        config([
+            'nadi.telemetry_outbox.agent_replay_horizon_hours' => 'invalid',
+        ]);
+
+        $fixture = $this->createBatchFixture();
+        $this->createPolicy('telemetry_batches', 30);
+
+        $result = app(TelemetryRetentionCleanupService::class)->run();
+
+        $this->assertSame(
+            'blocked_invalid_agent_replay_horizon',
+            $result['telemetry_batches']['status']
+        );
+
+        $this->assertDatabaseHas('nadi_telemetry_batches', [
+            'id' => $fixture['batch_id'],
+        ]);
+    }
+
     private function createBatchFixture(
         bool $withRecord = false,
         ?string $recordCreatedAt = null
