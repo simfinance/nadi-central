@@ -82,7 +82,7 @@
                 inputmode="text"
                 autocomplete="one-time-code"
                 minlength="6"
-                maxlength="10"
+                maxlength="20"
                 required
                 autofocus
             >
