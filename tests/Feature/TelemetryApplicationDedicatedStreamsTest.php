@@ -62,8 +62,8 @@ class TelemetryApplicationDedicatedStreamsTest extends TestCase
             'sent_at' => $now->format('Y-m-d H:i:s.u'),
             'received_at' => $now->format('Y-m-d H:i:s.u'),
             'batch_status' => 'accepted',
-            'record_count' => 3,
-            'accepted_count' => 3,
+            'record_count' => 4,
+            'accepted_count' => 4,
             'duplicate_count' => 0,
             'rejected_count' => 0,
             'created_at' => $now->format('Y-m-d H:i:s.u'),
@@ -134,6 +134,28 @@ class TelemetryApplicationDedicatedStreamsTest extends TestCase
                 'created_at' => $now->format('Y-m-d H:i:s.u'),
             ]);
         }
+
+        DB::table('nadi_telemetry_records')->insert([
+            'id' => (string) Str::uuid(),
+            'batch_id' => $batchId,
+            'stream_id' => $streams['queue_metrics'],
+            'agent_id' => $agent->id,
+            'application_id' => $application->id,
+            'record_id' => (string) Str::uuid(),
+            'sequence' => 2,
+            'observed_at' => $now->subMinute()->format('Y-m-d H:i:s.u'),
+            'collected_at' => $now->subMinute()->format('Y-m-d H:i:s.u'),
+            'data' => json_encode([
+                'metric_set' => null,
+                'data' => [
+                    'status' => 'unknown',
+                    'workers' => [
+                        'running' => 0,
+                    ],
+                ],
+            ], JSON_THROW_ON_ERROR),
+            'created_at' => $now->format('Y-m-d H:i:s.u'),
+        ]);
 
         $applicationStream = (object) [
             'id' => $streams['application_metrics'],
