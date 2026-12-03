@@ -242,6 +242,53 @@ class TelemetryAuthorizationTest extends TestCase
         );
     }
 
+    public function test_queue_and_scheduler_streams_require_their_matching_grant_capabilities(): void
+    {
+        $identity = $this->createIdentity();
+
+        $this->issueAcknowledgedGrant($identity);
+
+        foreach ([
+            'queue_metrics',
+            'scheduler_metrics',
+        ] as $stream) {
+            $authorized = app(TelemetryAuthorizationService::class)
+                ->authorizeAndSanitize(
+                    $this->payload($stream, $identity['application']->id),
+                    $identity['agent']
+                );
+
+            $this->assertSame(
+                $stream,
+                $authorized['records'][0]['stream']
+            );
+        }
+    }
+
+    public function test_queue_and_scheduler_streams_are_rejected_without_matching_capabilities(): void
+    {
+        $identity = $this->createIdentity();
+
+        config([
+            'nadi.activation.capabilities' => [
+                'application_metrics',
+            ],
+        ]);
+
+        $this->issueAcknowledgedGrant($identity);
+
+        foreach ([
+            'queue_metrics',
+            'scheduler_metrics',
+        ] as $stream) {
+            $this->assertAuthorizationRejected(
+                $this->payload($stream, $identity['application']->id),
+                $identity['agent'],
+                410
+            );
+        }
+    }
+
     private function issueAcknowledgedGrant(array $identity): NadiActivationGrant
     {
         $grant = app(ActivationGrantService::class)->issue(
