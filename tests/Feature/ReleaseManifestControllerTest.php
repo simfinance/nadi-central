@@ -23,4 +23,15 @@ class ReleaseManifestControllerTest extends TestCase
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
     }
+    public function test_release_manifest_does_not_publish_unsigned_placeholder_bootstrap_digests(): void
+    {
+        config([
+            'nadi.release_manifest.enabled' => true,
+        ]);
+
+        $response = $this->get('/api/v1/nadi/releases/manifest');
+
+        $response->assertStatus(503);
+    }
+
 }
