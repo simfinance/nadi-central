@@ -1008,13 +1008,15 @@ class TelemetryController extends Controller
         foreach ([
             'queue' => 'queue_metrics',
             'scheduler' => 'scheduler_metrics',
-        ] as $probe => $streamName) {
+        ] as $probe => $streamName)
+        {
             $dedicatedStream = DB::table('nadi_telemetry_streams')
                 ->where('application_id', $stream->application_id)
                 ->where('stream_name', $streamName)
                 ->first(['id']);
 
-            if (!$dedicatedStream) {
+            if (!$dedicatedStream)
+            {
                 continue;
             }
 
@@ -1099,7 +1101,8 @@ class TelemetryController extends Controller
 
         $probes = [];
 
-        foreach (self::PROBES as $p) {
+        foreach (self::PROBES as $p)
+        {
             $row = $latest[$p] ?? null;
             $probeTotal = $dedicatedProbeStats[$p]['total'] ?? $total;
             $probeOk = $dedicatedProbeStats[$p]['ok'] ?? $okSum[$p];
