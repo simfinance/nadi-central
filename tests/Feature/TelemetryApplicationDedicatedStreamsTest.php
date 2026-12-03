@@ -62,8 +62,8 @@ class TelemetryApplicationDedicatedStreamsTest extends TestCase
             'sent_at' => $now->format('Y-m-d H:i:s.u'),
             'received_at' => $now->format('Y-m-d H:i:s.u'),
             'batch_status' => 'accepted',
-            'record_count' => 2,
-            'accepted_count' => 2,
+            'record_count' => 3,
+            'accepted_count' => 3,
             'duplicate_count' => 0,
             'rejected_count' => 0,
             'created_at' => $now->format('Y-m-d H:i:s.u'),
@@ -73,6 +73,7 @@ class TelemetryApplicationDedicatedStreamsTest extends TestCase
 
         foreach ([
             'application_metrics',
+            'database_metrics',
             'queue_metrics',
             'scheduler_metrics',
         ] as $streamName)
@@ -97,6 +98,10 @@ class TelemetryApplicationDedicatedStreamsTest extends TestCase
         }
 
         foreach ([
+            'database_metrics' => [
+                'status' => 'failed',
+                'error_code' => 'database_connection_failed',
+            ],
             'queue_metrics' => [
                 'status' => 'available',
                 'workers' => [
@@ -152,6 +157,16 @@ class TelemetryApplicationDedicatedStreamsTest extends TestCase
             $now->subHour(),
             $now->addMinute(),
             60
+        );
+
+        $this->assertSame(
+            'failed',
+            $result['probes']['database']['status']
+        );
+
+        $this->assertSame(
+            0.0,
+            $result['probes']['database']['availability']
         );
 
         $this->assertSame(
