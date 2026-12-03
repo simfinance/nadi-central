@@ -998,6 +998,66 @@ class TelemetryController extends Controller
 
         $latest = $latestRow ? (json_decode($latestRow->data, true)['data'] ?? []) : [];
 
+        /*
+         * Queue and Scheduler are independent application-scoped streams.
+         * Do not read them from application_metrics: the Agent sends them
+         * through queue_metrics and scheduler_metrics respectively.
+         */
+        $dedicatedProbeStats = [];
+
+        foreach ([
+            'queue' => 'queue_metrics',
+            'scheduler' => 'scheduler_metrics',
+        ] as $probe => $streamName) {
+            $dedicatedStream = DB::table('nadi_telemetry_streams')
+                ->where('application_id', $stream->application_id)
+                ->where('stream_name', $streamName)
+                ->first(['id']);
+
+            if (!$dedicatedStream) {
+                continue;
+            }
+
+            $dedicatedLatestRow = DB::table('nadi_telemetry_records')
+                ->where('stream_id', $dedicatedStream->id)
+                ->orderByDesc('observed_at')
+                ->first(['data']);
+
+            $dedicatedData = $dedicatedLatestRow
+                ? (json_decode($dedicatedLatestRow->data, true)['data'] ?? [])
+                : [];
+
+            $latest[$probe] = [
+                'status' => $dedicatedData['status'] ?? 'unknown',
+                'error_code' => $dedicatedData['error_code'] ?? null,
+                'http_status' => null,
+                'latency_ms' => null,
+            ];
+
+            $stats = DB::table('nadi_telemetry_records')
+                ->where('stream_id', $dedicatedStream->id)
+                ->whereBetween('observed_at', [
+                    $this->sql($start),
+                    $this->sql($end),
+                ])
+                ->selectRaw("
+                    COUNT(*) AS sample_count,
+                    SUM(
+                        CASE
+                            WHEN JSON_UNQUOTE(JSON_EXTRACT(data, '$.data.status')) IN ('available', 'ok', 'healthy', 'up')
+                            THEN 1
+                            ELSE 0
+                        END
+                    ) AS available_count
+                ")
+                ->first();
+
+            $dedicatedProbeStats[$probe] = [
+                'total' => (int) ($stats->sample_count ?? 0),
+                'ok' => (int) ($stats->available_count ?? 0),
+            ];
+        }
+
         $okList = "'" . implode("','", self::PROBE_OK) . "'";
         $b      = $this->bucketExpr($bucket);
         $cols   = '';
@@ -1041,13 +1101,15 @@ class TelemetryController extends Controller
 
         foreach (self::PROBES as $p) {
             $row = $latest[$p] ?? null;
+            $probeTotal = $dedicatedProbeStats[$p]['total'] ?? $total;
+            $probeOk = $dedicatedProbeStats[$p]['ok'] ?? $okSum[$p];
 
             $probes[$p] = [
                 'status'       => $row['status'] ?? 'unknown',
                 'error_code'   => $row['error_code'] ?? null,
                 'http_status'  => $row['http_status'] ?? null,
                 'latency_ms'   => isset($row['latency_ms']) ? (float) $row['latency_ms'] : null,
-                'availability' => $total > 0 ? round($okSum[$p] / $total * 100, 1) : null,
+                'availability' => $probeTotal > 0 ? round($probeOk / $probeTotal * 100, 1) : null,
                 'latency_avg'  => $this->avg($series[$p]),
                 'latency_max'  => $this->maxOf($series[$p]),
             ];
