@@ -54,6 +54,34 @@ class ReleaseManifestController extends Controller
                         'sha256' => 'd8b39463b4b02645095977a534896eb768489c7c752478b8328e3a0118342046',
                     ],
                 ],
+                'host_bootstrap' => [
+                    'artifacts' => [
+                        [
+                            'os' => 'linux',
+                            'architecture' => 'amd64',
+                            'filename' => 'nadi-apt-bootstrap-linux-amd64',
+                            'url' => 'https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-apt-bootstrap-linux-amd64',
+                            'sha256' => 'REPLACE_AFTER_PUBLISH',
+                        ],
+                        [
+                            'os' => 'linux',
+                            'architecture' => 'arm64',
+                            'filename' => 'nadi-apt-bootstrap-linux-arm64',
+                            'url' => 'https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-apt-bootstrap-linux-arm64',
+                            'sha256' => 'REPLACE_AFTER_PUBLISH',
+                        ],
+                    ],
+                    'keyring' => [
+                        'filename' => 'nadi-archive-keyring.gpg',
+                        'url' => 'https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi-archive-keyring.gpg',
+                        'sha256' => 'REPLACE_AFTER_PUBLISH',
+                    ],
+                    'source' => [
+                        'filename' => 'nadi.list',
+                        'url' => 'https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi.list',
+                        'sha256' => 'REPLACE_AFTER_PUBLISH',
+                    ],
+                ],
             ];
 
             $manifestJson = json_encode(
