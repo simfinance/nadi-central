@@ -1044,7 +1044,13 @@ class TelemetryController extends Controller
                     $this->sql($end),
                 ])
                 ->selectRaw("
-                    COUNT(*) AS sample_count,
+                    SUM(
+                        CASE
+                            WHEN JSON_UNQUOTE(JSON_EXTRACT(data, '$.data.status')) <> 'unknown'
+                            THEN 1
+                            ELSE 0
+                        END
+                    ) AS sample_count,
                     SUM(
                         CASE
                             WHEN JSON_UNQUOTE(JSON_EXTRACT(data, '$.data.status')) IN ('available', 'ok', 'healthy', 'up')
