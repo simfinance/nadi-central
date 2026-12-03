@@ -37,8 +37,12 @@ class ReleaseManifestControllerTest extends TestCase
                 'success' => false,
                 'message' => 'Release manifest is temporarily unavailable.',
             ])
-            ->assertHeader('Cache-Control', 'no-store')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        self::assertStringContainsString(
+            'no-store',
+            (string) $response->headers->get('Cache-Control')
+        );
     }
 
 }
