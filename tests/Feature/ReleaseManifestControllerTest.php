@@ -20,7 +20,7 @@ class ReleaseManifestControllerTest extends TestCase
                 'success' => false,
                 'message' => 'Agent release distribution is disabled until the release assets are published and verified.',
             ])
-            ->assertHeader('Cache-Control', 'no-store')
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 }
