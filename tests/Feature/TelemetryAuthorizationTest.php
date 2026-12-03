@@ -251,7 +251,8 @@ class TelemetryAuthorizationTest extends TestCase
         foreach ([
             'queue_metrics',
             'scheduler_metrics',
-        ] as $stream) {
+        ] as $stream)
+        {
             $authorized = app(TelemetryAuthorizationService::class)
                 ->authorizeAndSanitize(
                     $this->payload($stream, $identity['application']->id),
@@ -280,7 +281,8 @@ class TelemetryAuthorizationTest extends TestCase
         foreach ([
             'queue_metrics',
             'scheduler_metrics',
-        ] as $stream) {
+        ] as $stream)
+        {
             $this->assertAuthorizationRejected(
                 $this->payload($stream, $identity['application']->id),
                 $identity['agent'],
