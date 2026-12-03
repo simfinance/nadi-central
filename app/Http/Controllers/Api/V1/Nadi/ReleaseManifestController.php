@@ -84,6 +84,22 @@ class ReleaseManifestController extends Controller
                 ],
             ];
 
+            $bootstrapAssets = [
+                ...$manifest['host_bootstrap']['artifacts'],
+                $manifest['host_bootstrap']['keyring'],
+                $manifest['host_bootstrap']['source'],
+            ];
+
+            foreach ($bootstrapAssets as $asset) {
+                if (
+                    ! is_array($asset)
+                    || ! is_string($asset['sha256'] ?? null)
+                    || ! preg_match('/^[a-f0-9]{64}$/D', $asset['sha256'])
+                ) {
+                    return $this->signingUnavailable();
+                }
+            }
+
             $manifestJson = json_encode(
                 $manifest,
                 JSON_UNESCAPED_SLASHES
