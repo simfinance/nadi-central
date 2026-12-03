@@ -75,7 +75,8 @@ class TelemetryApplicationDedicatedStreamsTest extends TestCase
             'application_metrics',
             'queue_metrics',
             'scheduler_metrics',
-        ] as $streamName) {
+        ] as $streamName)
+        {
             $streamId = (string) Str::uuid();
             $streams[$streamName] = $streamId;
 
@@ -109,7 +110,8 @@ class TelemetryApplicationDedicatedStreamsTest extends TestCase
                     'exit_code' => 1,
                 ],
             ],
-        ] as $streamName => $data) {
+        ] as $streamName => $data)
+        {
             DB::table('nadi_telemetry_records')->insert([
                 'id' => (string) Str::uuid(),
                 'batch_id' => $batchId,
