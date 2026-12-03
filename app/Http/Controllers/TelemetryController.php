@@ -1006,6 +1006,7 @@ class TelemetryController extends Controller
         $dedicatedProbeStats = [];
 
         foreach ([
+            'database' => 'database_metrics',
             'queue' => 'queue_metrics',
             'scheduler' => 'scheduler_metrics',
         ] as $probe => $streamName)
