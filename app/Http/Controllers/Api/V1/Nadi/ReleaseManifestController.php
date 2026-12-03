@@ -79,7 +79,7 @@ class ReleaseManifestController extends Controller
                     'source' => [
                         'filename' => 'nadi.list',
                         'url' => 'https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.1/nadi.list',
-                        'sha256' => 'REPLACE_AFTER_PUBLISH',
+                        'sha256' => '9274005188d46ce1f0f9362093b81d1f5ff17027f6b21ea64b5a6b34574ce777',
                     ],
                 ],
             ];
