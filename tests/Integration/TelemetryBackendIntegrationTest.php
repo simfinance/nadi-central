@@ -54,16 +54,14 @@ class TelemetryBackendIntegrationTest extends TestCase
             $agentId
         );
 
-        $observedTimestamp = (float) (new \DateTimeImmutable($observedAt))
-            ->format('U.u');
+        $observedDate = new \\DateTimeImmutable($observedAt);
+        $expectedTimestampMilliseconds = ((int) $observedDate->format('U') * 1000)
+            + (int) floor((int) $observedDate->format('u') / 1000);
 
         $response = Http::timeout(5)->get(
-            'http://127.0.0.1:9090/api/v1/query_range',
+            'http://127.0.0.1:9090/api/v1/query',
             [
                 'query' => $query,
-                'start' => (string) ($observedTimestamp - 1),
-                'end' => (string) ($observedTimestamp + 1),
-                'step' => '1s',
             ]
         );
 
@@ -75,13 +73,13 @@ class TelemetryBackendIntegrationTest extends TestCase
             'Prometheus accepted Remote Write but did not return the sample.'
         );
 
-        $samples = $series[0]['values'] ?? [];
+        $sample = $series[0]['value'] ?? [];
 
-        $this->assertNotEmpty($samples);
-        $this->assertEquals(42.5, (float) $samples[0][1]);
-        $this->assertEquals(
-            round($observedTimestamp, 3),
-            round((float) $samples[0][0], 3),
+        $this->assertNotEmpty($sample);
+        $this->assertEquals(42.5, (float) $sample[1]);
+        $this->assertSame(
+            $expectedTimestampMilliseconds,
+            (int) round((float) $sample[0] * 1000),
             'Prometheus Remote Write must preserve the source timestamp to milliseconds.'
         );
     }
