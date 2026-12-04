@@ -54,7 +54,7 @@ class TelemetryBackendIntegrationTest extends TestCase
             $agentId
         );
 
-        $observedDate = new \\DateTimeImmutable($observedAt);
+        $observedDate = new \DateTimeImmutable($observedAt);
         $expectedTimestampMilliseconds = ((int) $observedDate->format('U') * 1000)
             + (int) floor((int) $observedDate->format('u') / 1000);
 
