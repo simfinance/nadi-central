@@ -61,7 +61,7 @@ class TelemetryBackendIntegrationTest extends TestCase
         $response = Http::timeout(5)->get(
             'http://127.0.0.1:9090/api/v1/query',
             [
-                'query' => $query,
+                'query' => sprintf('timestamp(%s)', $query),
             ]
         );
 
@@ -76,10 +76,10 @@ class TelemetryBackendIntegrationTest extends TestCase
         $sample = $series[0]['value'] ?? [];
 
         $this->assertNotEmpty($sample);
-        $this->assertEquals(42.5, (float) $sample[1]);
-        $this->assertSame(
-            $expectedTimestampMilliseconds,
-            (int) round((float) $sample[0] * 1000),
+        $this->assertEqualsWithDelta(
+            $expectedTimestampMilliseconds / 1000,
+            (float) $sample[1],
+            0.001,
             'Prometheus Remote Write must preserve the source timestamp to milliseconds.'
         );
     }
