@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Controllers\\Api\\V1\\Nadi;
+namespace App\Http\Controllers\Api\V1\Nadi;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Services\\Release\\ReleaseManifestKeyVerifier;
-use Illuminate\\Support\\Facades\\Log;
-use Symfony\\Component\\HttpFoundation\\Response;
+use App\Http\Controllers\Controller;
+use App\Services\Release\ReleaseManifestKeyVerifier;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class ReleaseManifestController extends Controller
@@ -84,18 +84,22 @@ class ReleaseManifestController extends Controller
                 ],
             ];
 
-            $bootstrapAssets = [
-                ...$manifest['host_bootstrap']['artifacts'],
-                $manifest['host_bootstrap']['keyring'],
-                $manifest['host_bootstrap']['source'],
-            ];
+            $bootstrapAssets = array_merge(
+                $manifest['host_bootstrap']['artifacts'],
+                [
+                    $manifest['host_bootstrap']['keyring'],
+                    $manifest['host_bootstrap']['source'],
+                ]
+            );
 
-            foreach ($bootstrapAssets as $asset) {
+            foreach ($bootstrapAssets as $asset)
+            {
                 if (
                     ! is_array($asset)
                     || ! is_string($asset['sha256'] ?? null)
                     || ! preg_match('/^[a-f0-9]{64}$/D', $asset['sha256'])
-                ) {
+                )
+                {
                     return $this->signingUnavailable();
                 }
             }
@@ -107,7 +111,7 @@ class ReleaseManifestController extends Controller
                     | JSON_THROW_ON_ERROR
             );
 
-            if (!is_readable(self::PRIVATE_KEY_PATH))
+            if (! is_readable(self::PRIVATE_KEY_PATH))
             {
                 return $this->signingUnavailable();
             }
@@ -130,14 +134,14 @@ class ReleaseManifestController extends Controller
 
             if (
                 $keyDetails === false
-                || !defined('OPENSSL_KEYTYPE_ED25519')
+                || ! defined('OPENSSL_KEYTYPE_ED25519')
                 || $keyDetails['type'] !== OPENSSL_KEYTYPE_ED25519
             )
             {
                 return $this->signingUnavailable();
             }
 
-            if (!ReleaseManifestKeyVerifier::matchesFingerprint(
+            if (! ReleaseManifestKeyVerifier::matchesFingerprint(
                 $keyDetails,
                 self::EXPECTED_PUBLIC_KEY_SHA256
             ))
@@ -154,7 +158,7 @@ class ReleaseManifestController extends Controller
                 0
             );
 
-            if (!$signed || $signature === '')
+            if (! $signed || $signature === '')
             {
                 return $this->signingUnavailable();
             }
