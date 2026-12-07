@@ -53,6 +53,10 @@ class GrantSignerTest extends TestCase
         config([
             'nadi.activation.private_key_path' => $privatePath,
             'nadi.activation.public_key_path' => $publicPath,
+            'nadi.activation.public_key_fingerprint' => hash(
+                'sha256',
+                hex2bin('302a300506032b6570032100') . $this->publicKey
+            ),
         ]);
 
         sodium_memzero($keyPair);
@@ -153,6 +157,13 @@ class GrantSignerTest extends TestCase
             $otherPublicKey
         );
 
+        config([
+            'nadi.activation.public_key_fingerprint' => hash(
+                'sha256',
+                hex2bin('302a300506032b6570032100') . $otherPublicKey
+            ),
+        ]);
+
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage(
             'Activation Grant Ed25519 public and private keys do not match.'
@@ -170,6 +181,41 @@ class GrantSignerTest extends TestCase
             sodium_memzero($otherKeyPair);
         }
     }
+    public function test_public_key_fingerprint_must_match_agent_trust_anchor(): void
+    {
+        $otherSeed = random_bytes(
+            SODIUM_CRYPTO_SIGN_SEEDBYTES
+        );
+
+        $otherKeyPair = sodium_crypto_sign_seed_keypair($otherSeed);
+        $otherPublicKey = sodium_crypto_sign_publickey($otherKeyPair);
+
+        file_put_contents(
+            $this->keyPaths[1],
+            $otherPublicKey
+        );
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(
+            'Activation Grant public key fingerprint does not match the Agent trust anchor.'
+        );
+
+        try
+        {
+            app(GrantSigner::class)->verify(
+                [
+                    'grant_id' => 'test',
+                ],
+                base64_encode(str_repeat("\0", SODIUM_CRYPTO_SIGN_BYTES))
+            );
+        }
+        finally
+        {
+            sodium_memzero($otherSeed);
+            sodium_memzero($otherKeyPair);
+        }
+    }
+
     public function test_signature_matches_agent_ed25519_compatibility_vector(): void
     {
         $fixture = json_decode(
@@ -193,6 +239,13 @@ class GrantSignerTest extends TestCase
 
         file_put_contents($this->keyPaths[0], $seed);
         file_put_contents($this->keyPaths[1], $publicKey);
+
+        config([
+            'nadi.activation.public_key_fingerprint' => hash(
+                'sha256',
+                hex2bin('302a300506032b6570032100') . $publicKey
+            ),
+        ]);
 
         $signer = app(GrantSigner::class);
 

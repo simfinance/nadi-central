@@ -519,6 +519,10 @@ class ActivationGrantRetryTest extends TestCase
             'nadi.activation.key_id' => 'test-key',
             'nadi.activation.private_key_path' => $privatePath,
             'nadi.activation.public_key_path' => $publicPath,
+            'nadi.activation.public_key_fingerprint' => hash(
+                'sha256',
+                hex2bin('302a300506032b6570032100') . $publicKey
+            ),
             'nadi.activation.grant_lifetime_days' => 30,
         ]);
     }

@@ -35,6 +35,8 @@ return [
             '/etc/nadi-central/keys/activation-ed25519-public.key'
         ),
 
+        'public_key_fingerprint' => '160a8cfa0ebe7b109230a6c15c8f3aa7fc0bfa4f8cdb1239de9bb8dee348ba25',
+
         'grant_lifetime_days' => (int) env(
             'NADI_ACTIVATION_GRANT_LIFETIME',
             30

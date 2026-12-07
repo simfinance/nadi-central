@@ -6,6 +6,8 @@ use RuntimeException;
 
 class GrantSigner
 {
+    private const ED25519_SPKI_PREFIX = "\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00";
+
     public function sign(array $payload): string
     {
         $secretKey = $this->readSecretKey();
@@ -134,6 +136,25 @@ class GrantSigner
         {
             throw new RuntimeException(
                 'Activation Grant public key must be a raw 32-byte Ed25519 public key.'
+            );
+        }
+
+        $expectedFingerprint = (string) config(
+            'nadi.activation.public_key_fingerprint'
+        );
+
+        $actualFingerprint = hash(
+            'sha256',
+            self::ED25519_SPKI_PREFIX . $content
+        );
+
+        if (
+            ! preg_match('/^[a-f0-9]{64}$/D', $expectedFingerprint)
+            || ! hash_equals($expectedFingerprint, $actualFingerprint)
+        )
+        {
+            throw new RuntimeException(
+                'Activation Grant public key fingerprint does not match the Agent trust anchor.'
             );
         }
 
