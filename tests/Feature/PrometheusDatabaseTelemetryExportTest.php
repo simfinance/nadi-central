@@ -6,8 +6,6 @@ use App\Models\NadiAgent;
 use App\Models\NadiApplication;
 use App\Models\NadiServer;
 use App\Models\NadiRegistration;
-use App\Services\Activation\ActivationAcknowledgementService;
-use App\Services\Activation\ActivationGrantService;
 use App\Services\Telemetry\TelemetryIngestionService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Carbon;
@@ -19,24 +17,11 @@ class PrometheusDatabaseTelemetryExportTest extends TestCase
 {
     use DatabaseTransactions;
 
-    protected array $keyPaths = [];
-
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->configureTestKeys();
-
         config([
-            'nadi.activation.capabilities' => [
-                'server_metrics',
-                'application_metrics',
-                'database_monitoring',
-                'queue_monitoring',
-                'scheduler_monitoring',
-                'system_logs',
-                'application_logs',
-            ],
             'nadi.prometheus.metrics_token' => 'test-prometheus-token',
         ]);
 
@@ -54,34 +39,9 @@ class PrometheusDatabaseTelemetryExportTest extends TestCase
         ]);
     }
 
-    protected function tearDown(): void
-    {
-        foreach ($this->keyPaths as $path)
-        {
-            if (is_file($path))
-            {
-                unlink($path);
-            }
-        }
-
-        parent::tearDown();
-    }
-
     public function test_database_probe_metrics_are_exported_and_stop_after_application_suspend(): void
     {
         $identity = $this->createIdentity();
-
-        $grant = app(ActivationGrantService::class)->issue(
-            $identity['registration']->id
-        );
-
-        app(ActivationAcknowledgementService::class)->acknowledge(
-            $identity['agent']->id,
-            (string) Str::uuid(),
-            $identity['application']->id,
-            $grant->id,
-            'success'
-        );
 
         $service = app(TelemetryIngestionService::class);
 
@@ -356,8 +316,8 @@ class PrometheusDatabaseTelemetryExportTest extends TestCase
             'framework_version' => '13',
             'php_version' => PHP_VERSION,
             'registration_status' => 'approved',
-            'activation_status' => 'pending',
-            'monitoring_status' => 'dormant',
+            'activation_status' => 'active',
+            'monitoring_status' => 'active',
         ]);
 
         $registration = NadiRegistration::create([
@@ -374,51 +334,6 @@ class PrometheusDatabaseTelemetryExportTest extends TestCase
             'application' => $application,
             'registration' => $registration,
         ];
-    }
-
-    private function configureTestKeys(): void
-    {
-        $seed = random_bytes(
-            SODIUM_CRYPTO_SIGN_SEEDBYTES
-        );
-
-        $keyPair = sodium_crypto_sign_seed_keypair($seed);
-        $publicKey = sodium_crypto_sign_publickey($keyPair);
-
-        $privatePath = tempnam(
-            sys_get_temp_dir(),
-            'nadi-test-private-'
-        );
-
-        $publicPath = tempnam(
-            sys_get_temp_dir(),
-            'nadi-test-public-'
-        );
-
-        if ($privatePath === false || $publicPath === false)
-        {
-            $this->fail(
-                'Unable to create temporary test key files.'
-            );
-        }
-
-        file_put_contents($privatePath, $seed);
-        file_put_contents($publicPath, $publicKey);
-
-        $this->keyPaths = [
-            $privatePath,
-            $publicPath,
-        ];
-
-        sodium_memzero($seed);
-        sodium_memzero($keyPair);
-
-        config([
-            'nadi.activation.key_id' => 'test-key',
-            'nadi.activation.private_key_path' => $privatePath,
-            'nadi.activation.public_key_path' => $publicPath,
-            'nadi.activation.grant_lifetime_days' => 30,
-        ]);
     }
 
 }
