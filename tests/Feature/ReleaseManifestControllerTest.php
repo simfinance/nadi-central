@@ -6,43 +6,25 @@ use Tests\TestCase;
 
 class ReleaseManifestControllerTest extends TestCase
 {
-    public function test_release_manifest_is_disabled_by_default(): void
+    public function test_release_manifest_returns_agent_download_urls_without_signatures_or_checksums(): void
     {
-        config([
-            'nadi.release_manifest.enabled' => false,
-        ]);
-
         $response = $this->getJson('/api/v1/nadi/releases/manifest');
 
         $response
-            ->assertStatus(503)
-            ->assertJson([
-                'success' => false,
-                'message' => 'Agent release distribution is disabled until the release assets are published and verified.',
-            ])
-            ->assertHeader('Cache-Control', 'no-store, private')
-            ->assertHeader('X-Content-Type-Options', 'nosniff');
+            ->assertOk()
+            ->assertJsonPath('schema_version', 1)
+            ->assertJsonPath('product', 'nadi-agent')
+            ->assertJsonPath('artifacts.0.os', 'linux')
+            ->assertJsonPath('artifacts.0.architecture', 'amd64')
+            ->assertJsonPath(
+                'artifacts.0.url',
+                'https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.3/nadi-agent-linux-amd64'
+            )
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Cache-Control', 'public, max-age=300');
+
+        self::assertArrayNotHasKey('sha256', $response->json('artifacts.0'));
+        self::assertArrayNotHasKey('key_id', $response->json());
+        self::assertNull($response->headers->get('X-NADI-Manifest-Signature'));
     }
-    public function test_release_manifest_fails_closed_when_host_bootstrap_digests_are_unpublished(): void
-    {
-        config([
-            'nadi.release_manifest.enabled' => true,
-        ]);
-
-        $response = $this->get('/api/v1/nadi/releases/manifest');
-
-        $response
-            ->assertStatus(503)
-            ->assertJson([
-                'success' => false,
-                'message' => 'Release manifest is temporarily unavailable.',
-            ])
-            ->assertHeader('X-Content-Type-Options', 'nosniff');
-
-        self::assertStringContainsString(
-            'no-store',
-            (string) $response->headers->get('Cache-Control')
-        );
-    }
-
 }

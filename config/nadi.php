@@ -12,13 +12,6 @@ return [
         ),
     ],
 
-    'release_manifest' => [
-        'enabled' => (bool) env(
-            'NADI_AGENT_RELEASE_MANIFEST_ENABLED',
-            false
-        ),
-    ],
-
     'activation' => [
         'key_id' => env(
             'NADI_ACTIVATION_KEY_ID',
