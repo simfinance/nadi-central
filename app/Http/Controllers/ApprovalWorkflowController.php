@@ -124,8 +124,8 @@ class ApprovalWorkflowController extends Controller
             $registration->save();
 
             $application->registration_status = 'approved';
-            $application->activation_status = 'pending';
-            $application->monitoring_status = 'dormant';
+            $application->activation_status = 'active';
+            $application->monitoring_status = 'active';
             $application->save();
 
             NadiApprovalLog::create([

@@ -439,48 +439,12 @@ class TelemetryIngestionService
         NadiAgent $agent
     ): bool
     {
-        if ($agent->installation_state !== 'installed')
-        {
-            return false;
-        }
-
-        if (
-            $application->registration_status !== 'approved'
-            || !in_array(
-                $application->activation_status,
-                ['active'],
-                true
-            )
-            || $application->monitoring_suspended_at !== null
-        )
-        {
-            return false;
-        }
-
-        $grants = NadiActivationGrant::query()
-            ->with('registration')
-            ->where('agent_id', $agent->id)
-            ->where('application_id', $application->id)
-            ->where('grant_status', 'active')
-            ->whereNull('revoked_at')
-            ->where('expires_at', '>', now('UTC'))
-            ->orderByDesc('grant_version')
-            ->orderByDesc('issued_at')
-            ->get();
-
-        foreach ($grants as $grant)
-        {
-            if ($this->isGrantEligible(
-                $grant,
-                $application,
-                $agent
-            ))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return $agent->installation_state === 'installed'
+            && $application->agent_id === $agent->id
+            && $application->registration_status === 'approved'
+            && $application->activation_status === 'active'
+            && $application->monitoring_status === 'active'
+            && $application->monitoring_suspended_at === null;
     }
 
     private function isGrantEligible(

@@ -70,27 +70,29 @@ Route::prefix('v1/nadi')->group(function ()
     |--------------------------------------------------------------------------
     */
 
-    Route::middleware('nadi.agent')
-        ->prefix('agent')
-        ->group(function ()
-        {
-            Route::post(
-                '/control/poll',
-                [AgentControlController::class, 'poll']
-            )
-                ->name('api.nadi.agent.control.poll');
+    Route::prefix('agent')->group(function ()
+    {
+        Route::post(
+            '/control/poll',
+            [AgentControlController::class, 'poll']
+        )
+            ->middleware('throttle:120,1')
+            ->name('api.nadi.agent.control.poll');
 
+        Route::post(
+            '/telemetry/batches',
+            [AgentTelemetryController::class, 'store']
+        )
+            ->middleware('throttle:120,1')
+            ->name('api.nadi.agent.telemetry.batches');
+
+        Route::middleware('nadi.agent')->group(function ()
+        {
             Route::post(
                 '/commands/{commandId}/ack',
                 [AgentControlController::class, 'acknowledge']
             )
                 ->name('api.nadi.agent.commands.ack');
-
-            Route::post(
-                '/telemetry/batches',
-                [AgentTelemetryController::class, 'store']
-            )
-                ->name('api.nadi.agent.telemetry.batches');
 
             Route::post(
                 '/activation-grants/{grantId}/ack',
@@ -109,4 +111,5 @@ Route::prefix('v1/nadi')->group(function ()
             )
                 ->name('api.nadi.agent.credentials.ack');
         });
+    });
 });

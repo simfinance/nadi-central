@@ -2,13 +2,10 @@
 
 namespace App\Services\Telemetry;
 
-use App\Models\NadiActivationGrant;
 use App\Models\NadiAgent;
 use App\Models\NadiApplication;
-use App\Services\Activation\GrantSigner;
 use Carbon\CarbonImmutable;
 use Symfony\Component\HttpKernel\Exception\HttpException;
-use Throwable;
 
 class TelemetryAuthorizationService
 {
@@ -45,12 +42,6 @@ class TelemetryAuthorizationService
         'trace',
     ];
 
-    public function __construct(
-        protected GrantSigner $signer
-    )
-    {
-    }
-
     public function authorizeAndSanitize(
         array $payload,
         NadiAgent $agent
@@ -62,9 +53,8 @@ class TelemetryAuthorizationService
         {
             $stream = $record['stream'] ?? null;
             $definition = TelemetryStreamRegistry::definition($stream);
-            $capability = $definition['capability'] ?? null;
 
-            if (!$capability)
+            if (!$definition || !($definition['capability'] ?? null))
             {
                 throw new HttpException(
                     422,
@@ -84,10 +74,21 @@ class TelemetryAuthorizationService
                     );
                 }
 
-                $this->authorizeServerScope(
-                    $agent,
-                    $capability
-                );
+                $hasApprovedApplication = NadiApplication::query()
+                    ->where('agent_id', $agent->id)
+                    ->where('registration_status', 'approved')
+                    ->where('activation_status', 'active')
+                    ->where('monitoring_status', 'active')
+                    ->whereNull('monitoring_suspended_at')
+                    ->exists();
+
+                if (!$hasApprovedApplication)
+                {
+                    throw new HttpException(
+                        403,
+                        'Server telemetry is available only after an application is approved.'
+                    );
+                }
             }
             else
             {
@@ -115,23 +116,16 @@ class TelemetryAuthorizationService
 
                 $applications[$applicationId] = $application;
 
-                if (!$this->isApplicationEligible($application, $agent))
+                if (
+                    $application->registration_status !== 'approved'
+                    || $application->activation_status !== 'active'
+                    || $application->monitoring_status !== 'active'
+                    || $application->monitoring_suspended_at !== null
+                )
                 {
                     throw new HttpException(
-                        410,
-                        'Application monitoring scope is no longer active.'
-                    );
-                }
-
-                if (!$this->hasAcknowledgedGrant(
-                    $application,
-                    $agent,
-                    $capability
-                ))
-                {
-                    throw new HttpException(
-                        410,
-                        'No valid acknowledged activation grant authorizes this telemetry scope.'
+                        403,
+                        'Application monitoring is not approved or active.'
                     );
                 }
             }
@@ -142,7 +136,7 @@ class TelemetryAuthorizationService
                 {
                     throw new HttpException(
                         503,
-                        'Log telemetry ingestion is disabled pending Agent contract verification.'
+                        'Log telemetry ingestion is disabled.'
                     );
                 }
 
@@ -154,122 +148,6 @@ class TelemetryAuthorizationService
         }
 
         return $payload;
-    }
-
-    private function authorizeServerScope(
-        NadiAgent $agent,
-        string $capability
-    ): void
-    {
-        $applications = NadiApplication::query()
-            ->where('agent_id', $agent->id)
-            ->where('registration_status', 'approved')
-            ->where('activation_status', 'active')
-            ->whereNull('monitoring_suspended_at')
-            ->get();
-
-        foreach ($applications as $application)
-        {
-            if ($this->hasAcknowledgedGrant(
-                $application,
-                $agent,
-                $capability
-            ))
-            {
-                return;
-            }
-        }
-
-        throw new HttpException(
-            410,
-            'Server telemetry requires an active application grant explicitly carrying the required server capability.'
-        );
-    }
-
-    private function isApplicationEligible(
-        NadiApplication $application,
-        NadiAgent $agent
-    ): bool
-    {
-        return $application->agent_id === $agent->id
-            && $application->registration_status === 'approved'
-            && $application->activation_status === 'active'
-            && $application->monitoring_suspended_at === null;
-    }
-
-    private function hasAcknowledgedGrant(
-        NadiApplication $application,
-        NadiAgent $agent,
-        string $capability
-    ): bool
-    {
-        $grants = NadiActivationGrant::query()
-            ->with('registration')
-            ->where('agent_id', $agent->id)
-            ->where('application_id', $application->id)
-            ->where('grant_status', 'active')
-            ->where('acknowledgement_status', 'success')
-            ->whereNull('revoked_at')
-            ->where('expires_at', '>', now('UTC'))
-            ->orderByDesc('grant_version')
-            ->get();
-
-        foreach ($grants as $grant)
-        {
-            if (
-                !$grant->expires_at
-                || !$grant->expires_at->isFuture()
-                || !$grant->registration
-                || $grant->registration->registration_status !== 'approved'
-                || $grant->registration->application_id !== $application->id
-                || $grant->registration->agent_id !== $agent->id
-            )
-            {
-                continue;
-            }
-
-            $grantPayload = $grant->grant_payload;
-
-            if (!is_array($grantPayload))
-            {
-                continue;
-            }
-
-            $capabilities = $grantPayload['capabilities'] ?? [];
-
-            if (
-                !is_array($capabilities)
-                || !in_array($capability, $capabilities, true)
-                || ($grantPayload['grant_id'] ?? null) !== $grant->id
-                || ($grantPayload['registration_id'] ?? null) !== $grant->registration_id
-                || ($grantPayload['application_id'] ?? null) !== $application->id
-                || ($grantPayload['agent_id'] ?? null) !== $agent->id
-                || ($grantPayload['server_id'] ?? null) !== $agent->server_id
-                || (int) ($grantPayload['grant_version'] ?? 0) !== (int) $grant->grant_version
-                || ($grantPayload['key_id'] ?? null) !== $grant->key_id
-                || ($grantPayload['monitoring_enabled'] ?? false) !== true
-            )
-            {
-                continue;
-            }
-
-            try
-            {
-                if ($this->signer->verify(
-                    $grantPayload,
-                    $grant->signature
-                ))
-                {
-                    return true;
-                }
-            }
-            catch (Throwable $exception)
-            {
-                report($exception);
-            }
-        }
-
-        return false;
     }
 
     private function validateAndSanitizeLog(
