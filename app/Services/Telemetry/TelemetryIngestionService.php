@@ -3,10 +3,8 @@
 namespace App\Services\Telemetry;
 
 use Illuminate\Support\Carbon;
-use App\Models\NadiActivationGrant;
 use App\Models\NadiAgent;
 use App\Models\NadiApplication;
-use App\Services\Activation\GrantSigner;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -19,7 +17,6 @@ class TelemetryIngestionService
     private const MAX_RECORD_BYTES = 65536;
 
     public function __construct(
-        protected GrantSigner $signer,
         protected TelemetryOutboxEnqueuer $outbox
     )
     {
@@ -445,84 +442,6 @@ class TelemetryIngestionService
             && $application->activation_status === 'active'
             && $application->monitoring_status === 'active'
             && $application->monitoring_suspended_at === null;
-    }
-
-    private function isGrantEligible(
-        NadiActivationGrant $grant,
-        NadiApplication $application,
-        NadiAgent $agent
-    ): bool
-    {
-        if (
-            $grant->grant_status !== 'active'
-            || $grant->acknowledgement_status !== 'success'
-            || $grant->revoked_at !== null
-            || !$grant->expires_at
-            || !$grant->expires_at->isFuture()
-        )
-        {
-            return false;
-        }
-
-        if (
-            $grant->application_id !== $application->id
-            || $grant->agent_id !== $agent->id
-        )
-        {
-            return false;
-        }
-
-        $payload = $grant->grant_payload;
-
-        if (!is_array($payload))
-        {
-            return false;
-        }
-
-        $registration = $grant->registration;
-
-        if (!$registration)
-        {
-            return false;
-        }
-
-        if (
-            $registration->registration_status !== 'approved'
-            || $registration->application_id !== $application->id
-            || $registration->agent_id !== $agent->id
-        )
-        {
-            return false;
-        }
-
-        if (
-            ($payload['grant_id'] ?? null) !== $grant->id
-            || ($payload['registration_id'] ?? null) !== $registration->id
-            || ($payload['application_id'] ?? null) !== $application->id
-            || ($payload['agent_id'] ?? null) !== $agent->id
-            || ($payload['server_id'] ?? null) !== $agent->server_id
-            || (int) ($payload['grant_version'] ?? 0)
-                !== (int) $grant->grant_version
-            || ($payload['key_id'] ?? null) !== $grant->key_id
-            || ($payload['monitoring_enabled'] ?? false) !== true
-        )
-        {
-            return false;
-        }
-
-        try
-        {
-            return $this->signer->verify(
-                $payload,
-                $grant->signature
-            );
-        }
-        catch (Throwable $exception)
-        {
-            report($exception);
-
-            return false;
-        }
     }
 
     private function resolveStream(
