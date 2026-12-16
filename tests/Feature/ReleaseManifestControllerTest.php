@@ -21,7 +21,7 @@ class ReleaseManifestControllerTest extends TestCase
                 'https://github.com/simfinance/nadi-agent/releases/download/v0.7.6-rc.3/nadi-agent-linux-amd64'
             )
             ->assertHeader('X-Content-Type-Options', 'nosniff')
-            ->assertHeader('Cache-Control', 'public, max-age=300');
+            ->assertHeader('Cache-Control', 'max-age=300, public');
 
         self::assertArrayNotHasKey('sha256', $response->json('artifacts.0'));
         self::assertArrayNotHasKey('key_id', $response->json());

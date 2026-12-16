@@ -198,18 +198,6 @@ class PrometheusDatabaseTelemetryExportTest extends TestCase
     {
         $identity = $this->createIdentity();
 
-        $grant = app(ActivationGrantService::class)->issue(
-            $identity['registration']->id
-        );
-
-        app(ActivationAcknowledgementService::class)->acknowledge(
-            $identity['agent']->id,
-            (string) Str::uuid(),
-            $identity['application']->id,
-            $grant->id,
-            'success'
-        );
-
         $service = app(TelemetryIngestionService::class);
         $successAt = now('UTC')->subSeconds(5)->toIso8601String();
 
