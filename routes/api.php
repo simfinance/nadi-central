@@ -3,7 +3,6 @@
 use App\Http\Controllers\AgentCredentialDeliveryController;
 use App\Http\Controllers\Api\V1\Nadi\AgentControlController;
 use App\Http\Controllers\Api\V1\Nadi\AgentEnrollmentController;
-use App\Http\Controllers\Api\V1\Nadi\AgentActivationController;
 use App\Http\Controllers\Api\V1\Nadi\AgentTelemetryController;
 use App\Http\Controllers\Api\V1\Nadi\AlertmanagerWebhookController;
 use App\Http\Controllers\Api\V1\Nadi\ReleaseManifestController;

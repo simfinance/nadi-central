@@ -2,7 +2,6 @@
 
 namespace App\Services\Activation;
 
-use App\Models\NadiActivationGrant;
 use App\Models\NadiApplication;
 use App\Models\NadiApprovalLog;
 use App\Models\NadiRegistration;
