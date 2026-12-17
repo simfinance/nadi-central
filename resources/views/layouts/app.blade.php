@@ -531,29 +531,12 @@
                         <span>Registrations</span>
                     </a>
 
-                    <a href="{{ route('management.enrollment-tokens') }}" class="menu-link {{ request()->routeIs('management.enrollment-tokens') ? 'active' : '' }}">
-                        <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="8" cy="15" r="4"/>
-                            <path d="m10.85 12.15 8.15-8.15 2 2-2 2-2-2-2 2"/>
-                            <path d="M6.5 15h.01"/>
-                        </svg>
-                        <span>Enrollment Tokens</span>
-                    </a>
-
                     <a href="{{ route('management.approval-workflow') }}" class="menu-link {{ request()->routeIs('management.approval-workflow*') ? 'active' : '' }}">
                         <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M9 11l3 3L22 4"/>
                             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
                         </svg>
                         <span>Approval Workflow</span>
-                    </a>
-
-                    <a href="{{ route('management.activation-grants') }}" class="menu-link {{ request()->routeIs('management.activation-grants*') ? 'active' : '' }}">
-                        <svg class="menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/>
-                            <path d="M9 12l2 2 4-4"/>
-                        </svg>
-                        <span>Activation Grants</span>
                     </a>
 
                     <a href="{{ route('management.alerts') }}" class="menu-link {{ request()->routeIs('management.alerts*') ? 'active' : '' }}">
