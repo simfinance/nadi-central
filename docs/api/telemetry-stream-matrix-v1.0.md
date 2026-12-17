@@ -1,25 +1,20 @@
 # NADI Central Telemetry Stream Matrix v1.0
 
-Status: Central registry consolidated. Agent runtime compatibility is documented from source inspection; no Agent repository changes are included.
+Status: Central and Go Agent capability mappings are aligned. Runtime emission is conditional on actual collector output and administrator approval.
 
 ## Central source of truth
 
-The Central stream matrix is defined in:
+The stream matrix is defined in:
 
 - `app/Services/Telemetry/TelemetryStreamRegistry.php`
 
-The registry is the shared source for:
+The registry is used for request validation, stream recognition, scope validation, capability authorization, and log classification.
 
-- Request validation in `AgentTelemetryController`.
-- Recognized-stream validation in `TelemetryIngestionService`.
-- Stream scope validation in `TelemetryIngestionService`.
-- Capability authorization and log classification in `TelemetryAuthorizationService`.
-
-A recognized stream is not necessarily authorized. A stream with no capability mapping is rejected by authorization with HTTP 422 and is not persisted.
+A recognized stream is not necessarily authorized. Streams without a capability mapping are rejected with HTTP 422 and are not persisted.
 
 ## Mapped streams
 
-These 12 streams have the same required capability mapping as the Agent sender's `streamCapabilities` map on branch `feature/nginx-error-log-collection-foundation`.
+The following 14 streams have explicit capability and scope mappings.
 
 | Stream | Required capability | Scope | Log |
 |---|---|---|---|
@@ -28,6 +23,8 @@ These 12 streams have the same required capability mapping as the Agent sender's
 | `nginx_vhost_metrics` | `server_metrics` | Server | No |
 | `nginx_error_logs` | `system_logs` | Server | Yes |
 | `application_metrics` | `application_metrics` | Application | No |
+| `application_http_requests` | `application_metrics` | Application | No |
+| `application_http_errors` | `application_metrics` | Application | No |
 | `application_logs` | `application_logs` | Application | Yes |
 | `database_metrics` | `database_monitoring` | Application | No |
 | `database_connections` | `database_monitoring` | Application | No |
@@ -36,35 +33,38 @@ These 12 streams have the same required capability mapping as the Agent sender's
 | `scheduler_metrics` | `scheduler_monitoring` | Application | No |
 | `scheduler_events` | `scheduler_monitoring` | Application | No |
 
-Server streams must omit `application_id`. Application streams must carry the exact `application_id` owned by the authenticated Agent and must pass the application's acknowledged-grant authorization.
+Server streams omit `application_id`. Application streams carry the exact `application_id` owned by the Agent and are accepted only when the application is approved and monitoring is active.
 
-Log streams remain disabled by default through `NADI_TELEMETRY_LOGS_ENABLED=false`.
+Log telemetry remains controlled by the Agent's local configuration and Central's capability authorization.
 
-## Recognized but deliberately unmapped streams
+## Recognized but unmapped streams
 
-These five names remain recognized by the Central request validator for explicit compatibility errors. They have no capability mapping and are rejected by the authorization layer with HTTP 422. They are not stored.
+These three stream names remain recognized for explicit compatibility handling. They have no capability mapping and are rejected by authorization with HTTP 422; they are not stored.
 
-| Stream | Scope | Reason |
+| Stream | Scope | Current gap |
 |---|---|---|
-| `nginx_access_logs` | Server | No capability or approved payload contract |
-| `application_events` | Application | No event capability is defined |
-| `nginx_http_requests` | Server | No exact capability mapping is defined |
-| `application_http_requests` | Application | No exact capability mapping is defined |
-| `application_http_errors` | Application | No exact capability mapping is defined |
+| `nginx_access_logs` | Server | No access-log collector/payload contract is currently wired to Agent delivery |
+| `application_events` | Application | No detailed application-event source/payload contract is currently wired |
+| `nginx_http_requests` | Server | No Nginx vhost/HTTP request metrics source is currently configured |
 
-Do not add capability aliases or infer a capability from a stream prefix. A new stream requires an explicit capability, scope, payload schema, persistence path, and compatibility update.
+Do not infer capability from a stream prefix. A new stream requires an explicit capability, scope, payload schema, persistence path, and coordinated Central-Agent contract update.
 
-## Agent-side source observations
+## Agent runtime emission
 
-Read-only inspection of the Agent branch `feature/nginx-error-log-collection-foundation` found:
+The Go Agent emits records only when the relevant source data exists:
 
-- `internal/telemetry/sender.go` declares the same 12 capability mappings listed above.
-- Its server-scope map contains `server_metrics`, `nginx_metrics`, `nginx_vhost_metrics`, and `nginx_error_logs`. It does not map `nginx_access_logs`.
-- `internal/app/telemetry.go` currently emits `server_metrics`, `nginx_error_logs`, `application_metrics`, `database_metrics`, and `application_logs`.
-- The runtime source inspected does not currently emit `nginx_metrics`, `nginx_vhost_metrics`, `database_connections`, `queue_metrics`, `queue_jobs`, `scheduler_metrics`, or `scheduler_events`.
+- `server_metrics`: host CPU, memory, disk, network, load, and uptime snapshot.
+- `nginx_metrics`: actual Nginx process/service collector snapshot. HTTP endpoint and Nginx metrics endpoint status are reported as unavailable when no endpoint is configured; no request counters are fabricated.
+- `application_metrics`: Laravel Bridge health, information, and metrics snapshot.
+- `application_http_requests` and `application_http_errors`: emitted only when the Bridge metrics payload contains the corresponding HTTP counter/timing keys.
+- `database_metrics` and `database_connections`: emitted from the actual Bridge database response when available or degraded and data is present.
+- `queue_metrics` and `queue_jobs`: emitted from the actual queue response; the dedicated jobs stream requires an available `job_metrics` group.
+- `scheduler_metrics` and `scheduler_events`: emitted from the actual scheduler response; the dedicated events stream requires an available `task_metrics` group.
+- `application_logs`: emitted from collected application log entries when enabled.
+- `nginx_error_logs`: emitted only when system-log telemetry is explicitly enabled and entries are collected.
 
-These observations describe the inspected Agent branch only. They are not proof of deployment behavior or successful Agent-to-Central delivery.
+`nginx_vhost_metrics`, `nginx_access_logs`, `application_events`, and `nginx_http_requests` are not represented by fabricated or placeholder records. The first has a Central mapping but does not yet have a live Agent collector source; the other three remain unmapped.
 
 ## Change policy
 
-This work centralizes the Central-side contract only. The Agent repository remains unchanged. Agent-side collector and runtime gaps must be handled in the Agent workstream, while any change to stream names, capability mappings, scope, or payload contracts must be coordinated through a versioned Central-Agent contract update.
+Any new stream or change to stream names, capability mappings, scope, or payload contracts must be coordinated across Central and Agent and covered by integration tests.
