@@ -15,9 +15,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\MfaController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\RegistrationController;
-use App\Http\Controllers\EnrollmentTokenController;
 use App\Http\Controllers\ApprovalWorkflowController;
-use App\Http\Controllers\AgentCredentialController;
 use App\Http\Controllers\ApplicationLifecycleController;
 use App\Http\Controllers\TelemetryRetentionPolicyController;
 use App\Http\Controllers\NotificationMailSettingsController;
@@ -107,19 +105,13 @@ Route::middleware(['auth', 'mfa'])->group(function () {
             Route::get('/agents', [AgentController::class, 'index'])->name('agents');
             Route::get('/registrations', [RegistrationController::class, 'index'])->name('registrations');
 
-            Route::get('/enrollment-tokens', [EnrollmentTokenController::class, 'index'])->name('enrollment-tokens');
-            Route::post('/enrollment-tokens',[EnrollmentTokenController::class, 'store'])->name('enrollment-tokens.store');
 
             Route::get('/approval-workflow', [ApprovalWorkflowController::class, 'index'])->name('approval-workflow');
             Route::post('/approval-workflow/{id}/reject', [ApprovalWorkflowController::class, 'reject'])->name('approval-workflow.reject');
             Route::post('/approval-workflow/{id}/approve', [ApprovalWorkflowController::class, 'approve'])->name('approval-workflow.approve');
 
 
-            Route::get('/agents/{agent}/credentials', [AgentCredentialController::class, 'index'])->name('agent-credentials.index');
-            Route::post('/agents/{agent}/credentials', [AgentCredentialController::class, 'issue'])->name('agent-credentials.issue');
-            Route::post('/agents/{agent}/credentials/{credential}/revoke',[AgentCredentialController::class, 'revoke'])->name('agent-credentials.revoke');
 
-            Route::post('/agents/{agent}/credentials/rotate', [AgentCredentialController::class, 'rotate'])->name('agent-credentials.rotate');
 
             Route::get('/telemetry-retention', [TelemetryRetentionPolicyController::class, 'index'])->name('telemetry-retention');
             Route::post('/telemetry-retention', [TelemetryRetentionPolicyController::class, 'update'])->name('telemetry-retention.update');

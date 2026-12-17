@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\AgentCredentialDeliveryController;
 use App\Http\Controllers\Api\V1\Nadi\AgentControlController;
 use App\Http\Controllers\Api\V1\Nadi\AgentEnrollmentController;
 use App\Http\Controllers\Api\V1\Nadi\AgentTelemetryController;
@@ -94,16 +93,10 @@ Route::prefix('v1/nadi')->group(function ()
                 ->name('api.nadi.agent.commands.ack');
 
             Route::get(
-                '/credentials/deliveries/{deliveryId}',
-                [AgentCredentialDeliveryController::class, 'retrieve']
             )
-                ->name('api.nadi.agent.credentials.retrieve');
 
             Route::post(
-                '/credentials/deliveries/{deliveryId}/ack',
-                [AgentCredentialDeliveryController::class, 'acknowledge']
             )
-                ->name('api.nadi.agent.credentials.ack');
         });
     });
 });

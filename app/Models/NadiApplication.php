@@ -49,8 +49,4 @@ class NadiApplication extends Model
         return $this->hasOne(NadiApplicationEndpoint::class, 'application_id');
     }
 
-    public function credentials(): HasMany
-    {
-        return $this->hasMany(NadiApplicationCredential::class, 'application_id');
-    }
 }
