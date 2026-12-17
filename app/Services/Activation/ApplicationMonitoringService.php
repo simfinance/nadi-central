@@ -11,11 +11,6 @@ use RuntimeException;
 
 class ApplicationMonitoringService
 {
-    public function __construct(
-        private ActivationGrantService $activationGrantService
-    ) {
-    }
-
     public function suspend(
         string $applicationId,
         ?string $adminId,
@@ -66,7 +61,7 @@ class ApplicationMonitoringService
                 || $application->activation_status !== 'active'
             ) {
                 throw new RuntimeException(
-                    'Application is not approved and activated.'
+                    'Application is not approved and active.'
                 );
             }
 
@@ -100,27 +95,6 @@ class ApplicationMonitoringService
                 );
             }
 
-            $grant = NadiActivationGrant::where(
-                'application_id',
-                $application->id
-            )
-                ->where('agent_id', $application->agent_id)
-                ->where('registration_id', $registration->id)
-                ->where('grant_status', 'active')
-                ->whereNull('revoked_at')
-                ->where('expires_at', '>', now())
-                ->orderByDesc('grant_version')
-                ->lockForUpdate()
-                ->first();
-
-            if (
-                !$grant
-                || !$this->activationGrantService->verify($grant)
-            ) {
-                throw new RuntimeException(
-                    'A valid activation grant is required.'
-                );
-            }
 
             $application->monitoring_suspended_at = $suspend
                 ? now()

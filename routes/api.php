@@ -94,11 +94,6 @@ Route::prefix('v1/nadi')->group(function ()
             )
                 ->name('api.nadi.agent.commands.ack');
 
-            Route::post(
-                '/activation-grants/{grantId}/ack',
-                [AgentActivationController::class, 'acknowledge']
-            );
-
             Route::get(
                 '/credentials/deliveries/{deliveryId}',
                 [AgentCredentialDeliveryController::class, 'retrieve']

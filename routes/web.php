@@ -17,7 +17,6 @@ use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\EnrollmentTokenController;
 use App\Http\Controllers\ApprovalWorkflowController;
-use App\Http\Controllers\ActivationGrantController;
 use App\Http\Controllers\AgentCredentialController;
 use App\Http\Controllers\ApplicationLifecycleController;
 use App\Http\Controllers\TelemetryRetentionPolicyController;
@@ -115,9 +114,6 @@ Route::middleware(['auth', 'mfa'])->group(function () {
             Route::post('/approval-workflow/{id}/reject', [ApprovalWorkflowController::class, 'reject'])->name('approval-workflow.reject');
             Route::post('/approval-workflow/{id}/approve', [ApprovalWorkflowController::class, 'approve'])->name('approval-workflow.approve');
 
-            Route::get('/activation-grants', [ActivationGrantController::class, 'index'])->name('activation-grants');
-            Route::post('/activation-grants/{registrationId}/issue', [ActivationGrantController::class, 'issue'])->name('activation-grants.issue');
-            Route::post('/activation-grants/{grantId}/revoke', [ActivationGrantController::class, 'revoke'])->name('activation-grants.revoke');
 
             Route::get('/agents/{agent}/credentials', [AgentCredentialController::class, 'index'])->name('agent-credentials.index');
             Route::post('/agents/{agent}/credentials', [AgentCredentialController::class, 'issue'])->name('agent-credentials.issue');

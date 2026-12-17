@@ -50,7 +50,6 @@ class AgentControlController extends Controller
                 'monitoring_status' => $application->monitoring_status,
                 'endpoint' => $application->endpoint?->base_url,
                 'monitoring_enabled' => $enabled,
-                'activation_grant' => null,
             ];
         });
 

@@ -12,40 +12,6 @@ return [
         ),
     ],
 
-    'activation' => [
-        'key_id' => env(
-            'NADI_ACTIVATION_KEY_ID',
-            'nadi-central-2026-01'
-        ),
-
-        'private_key_path' => env(
-            'NADI_ACTIVATION_PRIVATE_KEY',
-            '/etc/nadi-central/keys/activation-ed25519-seed.key'
-        ),
-
-        'public_key_path' => env(
-            'NADI_ACTIVATION_PUBLIC_KEY',
-            '/etc/nadi-central/keys/activation-ed25519-public.key'
-        ),
-
-        'public_key_fingerprint' => '160a8cfa0ebe7b109230a6c15c8f3aa7fc0bfa4f8cdb1239de9bb8dee348ba25',
-
-        'grant_lifetime_days' => (int) env(
-            'NADI_ACTIVATION_GRANT_LIFETIME',
-            30
-        ),
-
-        'capabilities' => [
-            'server_metrics',
-            'application_metrics',
-            'database_monitoring',
-            'queue_monitoring',
-            'scheduler_monitoring',
-            'system_logs',
-            'application_logs',
-        ],
-    ],
-
     'agent_commands' => [
         'delivery_retry_seconds' => (int) env(
             'NADI_AGENT_COMMAND_DELIVERY_RETRY_SECONDS',
