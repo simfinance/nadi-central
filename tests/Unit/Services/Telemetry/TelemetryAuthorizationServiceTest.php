@@ -2,7 +2,6 @@
 
 namespace Tests\Unit\Services\Telemetry;
 
-use App\Services\Activation\GrantSigner;
 use App\Services\Telemetry\TelemetryAuthorizationService;
 use App\Services\Telemetry\TelemetryStreamRegistry;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -17,9 +16,7 @@ class TelemetryAuthorizationServiceTest extends TestCase
     {
         parent::setUp();
 
-        $this->service = new TelemetryAuthorizationService(
-            app(GrantSigner::class)
-        );
+        $this->service = new TelemetryAuthorizationService();
     }
 
     public function test_stream_capability_mapping_is_explicit(): void
