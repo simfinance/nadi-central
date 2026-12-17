@@ -164,7 +164,7 @@ class LokiPushAdapter
             if (
                 !in_array(
                     $streamName,
-                    ['nginx_error_logs', 'application_logs'],
+                    ['nginx_error_logs', 'application_logs', 'application_events'],
                     true
                 )
                 || !TelemetryStreamRegistry::isLog($streamName)
@@ -248,7 +248,7 @@ class LokiPushAdapter
 
             $structuredMetadata = $this->stringMetadata(
                 $context,
-                $streamName === 'application_logs'
+                in_array($streamName, ['application_logs', 'application_events'], true)
                     ? (string) ($data['channel'] ?? '')
                     : (string) ($data['source'] ?? 'nginx')
             );
