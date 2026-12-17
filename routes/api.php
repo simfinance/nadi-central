@@ -92,11 +92,6 @@ Route::prefix('v1/nadi')->group(function ()
             )
                 ->name('api.nadi.agent.commands.ack');
 
-            Route::get(
-            )
-
-            Route::post(
-            )
         });
     });
 });
