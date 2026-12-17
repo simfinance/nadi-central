@@ -71,9 +71,9 @@ class TelemetryStreamRegistry
             'log' => true,
         ],
         'application_events' => [
-            'capability' => null,
+            'capability' => 'application_metrics',
             'scope' => 'application',
-            'log' => false,
+            'log' => true,
         ],
         'nginx_http_requests' => [
             'capability' => null,

@@ -112,6 +112,7 @@ class TelemetryBackendIntegrationTest extends TestCase
         $serverId = 'server-' . bin2hex(random_bytes(8));
         $applicationId = 'application-' . bin2hex(random_bytes(8));
         $message = 'nadi-loki-integration-' . bin2hex(random_bytes(8));
+        $eventMessage = 'nadi-application-event-' . bin2hex(random_bytes(8));
         $observedAt = now('UTC')->subSeconds(2)->toIso8601String();
 
         $result = app(LokiPushAdapter::class)->deliver([
@@ -120,6 +121,20 @@ class TelemetryBackendIntegrationTest extends TestCase
             'server_id' => $serverId,
             'agent_id' => 'agent-' . bin2hex(random_bytes(8)),
             'records' => [
+                [
+                    'stream' => 'application_events',
+                    'application_id' => $applicationId,
+                    'observed_at' => $observedAt,
+                    'data' => [
+                        'timestamp' => $observedAt,
+                        'level' => 'error',
+                        'channel' => 'laravel_application_events',
+                        'message' => $eventMessage,
+                        'context' => [
+                            'event_type' => 'application_exception',
+                        ],
+                    ],
+                ],
                 [
                     'stream' => 'application_logs',
                     'application_id' => $applicationId,
@@ -202,5 +217,27 @@ class TelemetryBackendIntegrationTest extends TestCase
             $message,
             implode("\n", $lines)
         );
+
+        $eventQuery = sprintf(
+            '{server_id="%s",application_id="%s",stream="application_events"}',
+            $serverId,
+            $applicationId
+        );
+        $eventResponse = Http::timeout(5)->get(
+            'http://127.0.0.1:3100/loki/api/v1/query_range',
+            [
+                'query' => $eventQuery,
+                'start' => (string) (now('UTC')->subMinutes(5)->timestamp * 1000000000),
+                'end' => (string) (now('UTC')->addMinutes(1)->timestamp * 1000000000),
+                'limit' => 20,
+                'direction' => 'backward',
+            ]
+        );
+        $this->assertTrue($eventResponse->successful());
+        $eventLines = collect($eventResponse->json('data.result', []))
+            ->flatMap(fn (array $stream): array => collect($stream['values'] ?? [])
+                ->map(fn (array $value): string => (string) ($value[1] ?? '')))
+            ->all();
+        $this->assertStringContainsString($eventMessage, implode("\n", $eventLines));
     }
 }
