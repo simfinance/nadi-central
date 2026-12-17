@@ -236,7 +236,7 @@ class TelemetryBackendIntegrationTest extends TestCase
         $this->assertTrue($eventResponse->successful());
         $eventLines = collect($eventResponse->json('data.result', []))
             ->flatMap(fn (array $stream): array => collect($stream['values'] ?? [])
-                ->map(fn (array $value): string => (string) ($value[1] ?? '')))
+                ->map(fn (array $value): string => (string) ($value[1] ?? ''))->all())
             ->all();
         $this->assertStringContainsString($eventMessage, implode("\n", $eventLines));
     }
