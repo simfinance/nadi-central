@@ -81,12 +81,12 @@ class TelemetryStreamRegistry
             'log' => false,
         ],
         'application_http_requests' => [
-            'capability' => null,
+            'capability' => 'application_metrics',
             'scope' => 'application',
             'log' => false,
         ],
         'application_http_errors' => [
-            'capability' => null,
+            'capability' => 'application_metrics',
             'scope' => 'application',
             'log' => false,
         ],
