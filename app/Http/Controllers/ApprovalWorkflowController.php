@@ -128,9 +128,12 @@ class ApprovalWorkflowController extends Controller
             $application->monitoring_status = 'active';
             $application->save();
 
-            $application->agent()->update([
-                'status' => 'approved',
-            ]);
+            $agent = $application->agent()
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $agent->status = 'approved';
+            $agent->save();
 
             NadiApprovalLog::create([
                 'registration_id' => $registration->id,

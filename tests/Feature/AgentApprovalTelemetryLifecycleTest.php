@@ -74,6 +74,7 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
 
         $pendingPoll
             ->assertOk()
+            ->assertJsonPath('data.agent.status', 'pending')
             ->assertJsonPath('data.applications.0.monitoring_enabled', false);
 
         $pendingBatch = $this->makeTelemetryBatch(
@@ -103,6 +104,11 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
             route('management.approval-workflow'),
             $approvalResponse->getTargetUrl()
         );
+
+        $this->assertDatabaseHas('nadi_agents', [
+            'agent_instance_id' => $agentInstanceId,
+            'status' => 'approved',
+        ]);
 
         $approvedPoll = $this->postJson('/api/v1/nadi/agent/control/poll', [
             'agent_instance_id' => $agentInstanceId,

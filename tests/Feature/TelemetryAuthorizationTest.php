@@ -32,6 +32,8 @@ class TelemetryAuthorizationTest extends TestCase
     public function test_application_telemetry_is_rejected_while_registration_is_pending(): void
     {
         $identity = $this->createIdentity('pending');
+        $identity['agent']->status = 'approved';
+        $identity['agent']->save();
 
         $this->assertAuthorizationRejected(
             $this->payload('application_metrics', $identity['application']->id),
@@ -84,6 +86,8 @@ class TelemetryAuthorizationTest extends TestCase
     public function test_server_metrics_require_at_least_one_approved_application(): void
     {
         $identity = $this->createIdentity('pending');
+        $identity['agent']->status = 'approved';
+        $identity['agent']->save();
 
         $this->assertAuthorizationRejected(
             $this->payload('server_metrics'),
