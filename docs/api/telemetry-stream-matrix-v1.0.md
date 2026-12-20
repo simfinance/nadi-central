@@ -14,7 +14,7 @@ A recognized stream is not necessarily authorized. Streams without a capability 
 
 ## Mapped streams
 
-The following 14 streams have explicit capability and scope mappings.
+The following 15 streams have explicit capability and scope mappings.
 
 | Stream | Required capability | Scope | Log |
 |---|---|---|---|
@@ -25,6 +25,7 @@ The following 14 streams have explicit capability and scope mappings.
 | `application_metrics` | `application_metrics` | Application | No |
 | `application_http_requests` | `application_metrics` | Application | No |
 | `application_http_errors` | `application_metrics` | Application | No |
+| `application_events` | `application_metrics` | Application | Yes |
 | `application_logs` | `application_logs` | Application | Yes |
 | `database_metrics` | `database_monitoring` | Application | No |
 | `database_connections` | `database_monitoring` | Application | No |
@@ -35,16 +36,15 @@ The following 14 streams have explicit capability and scope mappings.
 
 Server streams omit `application_id`. Application streams carry the exact `application_id` owned by the Agent and are accepted only when the application is approved and monitoring is active.
 
-Log telemetry remains controlled by the Agent's local configuration and Central's capability authorization.
+Log telemetry remains controlled by the Agent's local configuration and Central's capability authorization. The `application_events` stream is classified as log data and requires the `application_metrics` capability.
 
 ## Recognized but unmapped streams
 
-These three stream names remain recognized for explicit compatibility handling. They have no capability mapping and are rejected by authorization with HTTP 422; they are not stored.
+These two stream names remain recognized for explicit compatibility handling. They have no capability mapping and are rejected by authorization with HTTP 422; they are not stored.
 
 | Stream | Scope | Current gap |
 |---|---|---|
 | `nginx_access_logs` | Server | No access-log collector/payload contract is currently wired to Agent delivery |
-| `application_events` | Application | No detailed application-event source/payload contract is currently wired |
 | `nginx_http_requests` | Server | No Nginx vhost/HTTP request metrics source is currently configured |
 
 Do not infer capability from a stream prefix. A new stream requires an explicit capability, scope, payload schema, persistence path, and coordinated Central-Agent contract update.
@@ -57,13 +57,14 @@ The Go Agent emits records only when the relevant source data exists:
 - `nginx_metrics`: actual Nginx process/service collector snapshot. HTTP endpoint and Nginx metrics endpoint status are reported as unavailable when no endpoint is configured; no request counters are fabricated.
 - `application_metrics`: Laravel Bridge health, information, and metrics snapshot.
 - `application_http_requests` and `application_http_errors`: emitted only when the Bridge metrics payload contains the corresponding HTTP counter/timing keys.
+- `application_events`: emitted from the Bridge event collector when bounded event records exist. Supported event types are HTTP 5xx responses, application exceptions, queue job failures, scheduled task failures, outbound HTTP failures, and a dropped-event summary. Each event carries timestamp, event type, and severity; exception messages and request payloads are not included. The Bridge caps the in-memory event queue at 100 entries and reports dropped events.
 - `database_metrics` and `database_connections`: emitted from the actual Bridge database response when available or degraded and data is present.
 - `queue_metrics` and `queue_jobs`: emitted from the actual queue response; the dedicated jobs stream requires an available `job_metrics` group.
 - `scheduler_metrics` and `scheduler_events`: emitted from the actual scheduler response; the dedicated events stream requires an available `task_metrics` group.
 - `application_logs`: emitted from collected application log entries when enabled.
-- `nginx_error_logs`: emitted only when system-log telemetry is explicitly enabled and entries are collected.
+- `nginx_error_logs`: emitted only when system-log telemetry is explicitly enabled, a log path is configured, and entries are collected.
 
-`nginx_vhost_metrics`, `nginx_access_logs`, `application_events`, and `nginx_http_requests` are not represented by fabricated or placeholder records. The first has a Central mapping but does not yet have a live Agent collector source; the other three remain unmapped.
+`nginx_vhost_metrics` has a Central mapping but does not yet have a live Agent collector source. `nginx_access_logs` and `nginx_http_requests` remain recognized but unmapped. They are not represented by fabricated or placeholder records.
 
 ## Change policy
 
