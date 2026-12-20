@@ -16,7 +16,7 @@ class TelemetryStreamRegistry
             'log' => false,
         ],
         'nginx_vhost_metrics' => [
-            'capability' => 'server_metrics',
+            'capability' => null,
             'scope' => 'server',
             'log' => false,
         ],

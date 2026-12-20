@@ -29,6 +29,17 @@ class TelemetryAuthorizationTest extends TestCase
         );
     }
 
+    public function test_nginx_vhost_stream_is_rejected_until_a_collector_is_available(): void
+    {
+        $identity = $this->createIdentity('approved');
+
+        $this->assertAuthorizationRejected(
+            $this->payload('nginx_vhost_metrics'),
+            $identity['agent'],
+            422
+        );
+    }
+
     public function test_application_telemetry_is_rejected_while_registration_is_pending(): void
     {
         $identity = $this->createIdentity('pending');

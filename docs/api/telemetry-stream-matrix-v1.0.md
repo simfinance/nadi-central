@@ -14,13 +14,12 @@ A recognized stream is not necessarily authorized. Streams without a capability 
 
 ## Mapped streams
 
-The following 15 streams have explicit capability and scope mappings.
+The following 14 streams have explicit capability and scope mappings.
 
 | Stream | Required capability | Scope | Log |
 |---|---|---|---|
 | `server_metrics` | `server_metrics` | Server | No |
 | `nginx_metrics` | `server_metrics` | Server | No |
-| `nginx_vhost_metrics` | `server_metrics` | Server | No |
 | `nginx_error_logs` | `system_logs` | Server | Yes |
 | `application_metrics` | `application_metrics` | Application | No |
 | `application_http_requests` | `application_metrics` | Application | No |
@@ -40,10 +39,11 @@ Log telemetry remains controlled by the Agent's local configuration and Central'
 
 ## Recognized but unmapped streams
 
-These two stream names remain recognized for explicit compatibility handling. They have no capability mapping and are rejected by authorization with HTTP 422; they are not stored.
+These three stream names remain recognized for explicit compatibility handling. They have no capability mapping and are rejected by authorization with HTTP 422; they are not stored.
 
 | Stream | Scope | Current gap |
 |---|---|---|
+| `nginx_vhost_metrics` | Server | No per-vhost collector source is currently wired to Agent delivery |
 | `nginx_access_logs` | Server | No access-log collector/payload contract is currently wired to Agent delivery |
 | `nginx_http_requests` | Server | No Nginx vhost/HTTP request metrics source is currently configured |
 
@@ -64,7 +64,7 @@ The Go Agent emits records only when the relevant source data exists:
 - `application_logs`: emitted from collected application log entries when enabled.
 - `nginx_error_logs`: emitted only when system-log telemetry is explicitly enabled, a log path is configured, and entries are collected.
 
-`nginx_vhost_metrics` has a Central mapping but does not yet have a live Agent collector source. `nginx_access_logs` and `nginx_http_requests` remain recognized but unmapped. They are not represented by fabricated or placeholder records.
+`nginx_vhost_metrics`, `nginx_access_logs`, and `nginx_http_requests` remain recognized but unmapped until real collector sources and payload contracts are implemented. They are not represented by fabricated or placeholder records.
 
 ## Change policy
 
