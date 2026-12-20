@@ -19,7 +19,7 @@
         <div>
             <h1 class="page-title">Approval Workflow</h1>
             <p class="page-description text-muted">
-                Review and manage application registration requests.
+                Review and manage application registration requests. Approving the first application on an Agent also approves that Agent; other applications on the same Agent remain independently pending until reviewed.
             </p>
         </div>
     </div>
