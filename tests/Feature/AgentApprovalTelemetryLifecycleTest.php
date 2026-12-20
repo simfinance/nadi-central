@@ -95,7 +95,9 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
             ->where('application_id', $applicationId)
             ->value('id');
 
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->create([
+            'username' => 'nadi-admin-' . Str::uuid(),
+        ]));
 
         $approvalResponse = app(ApprovalWorkflowController::class)
             ->approve($registrationId);
