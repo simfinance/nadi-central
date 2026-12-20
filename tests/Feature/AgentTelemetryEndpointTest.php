@@ -37,7 +37,7 @@ class AgentTelemetryEndpointTest extends TestCase
             'agent_version' => '1.0.0',
             'protocol_version' => '1',
             'installation_state' => 'installed',
-            'status' => 'registered',
+            'status' => 'approved',
         ]);
     }
 
@@ -79,7 +79,7 @@ class AgentTelemetryEndpointTest extends TestCase
         )->assertNotFound();
     }
 
-    public function test_telemetry_endpoint_accepts_registered_agent_payload(): void
+    public function test_telemetry_endpoint_accepts_approved_agent_payload(): void
     {
         $payload = $this->makePayload();
 
