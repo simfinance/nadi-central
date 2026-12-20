@@ -33,10 +33,10 @@ Central validates the Agent/server/application ownership relationship and enforc
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/v1/nadi/agent/release/manifest` | HTTPS release manifest |
+| GET | `/api/v1/nadi/releases/manifest` | HTTPS release manifest |
 | POST | `/api/v1/nadi/agent/enroll` | Register Agent and applications |
 | POST | `/api/v1/nadi/agent/control/poll` | Read approval and monitoring state |
-| POST | `/api/v1/nadi/agent/telemetry` | Submit approved telemetry |
+| POST | `/api/v1/nadi/agent/telemetry/batches` | Submit approved telemetry batches |
 
 The Agent-facing endpoints are rate-limited and validate request schemas. They do not require bearer authentication. Administrative routes continue to require an authenticated Central administrator.
 

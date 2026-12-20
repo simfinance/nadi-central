@@ -36,7 +36,7 @@ The following 15 streams have explicit capability and scope mappings.
 
 Server streams omit `application_id`. Application streams carry the exact `application_id` owned by the Agent and are accepted only when the application is approved and monitoring is active.
 
-Log telemetry remains controlled by the Agent's local configuration and Central's capability authorization. The `application_events` stream is classified as log data and requires the `application_metrics` capability.
+Log telemetry remains controlled by the Agent's local configuration and Central's capability authorization. The `application_events` stream is classified as log data and requires the `application_metrics` capability. Central reports the global `telemetry.logs_enabled` setting in Control Poll. The Agent sends application events/logs only when that setting and its local `NADI_AGENT_LOG_TELEMETRY_ENABLED` option are both enabled.
 
 ## Recognized but unmapped streams
 
@@ -57,7 +57,7 @@ The Go Agent emits records only when the relevant source data exists:
 - `nginx_metrics`: actual Nginx process/service collector snapshot. HTTP endpoint and Nginx metrics endpoint status are reported as unavailable when no endpoint is configured; no request counters are fabricated.
 - `application_metrics`: Laravel Bridge health, information, and metrics snapshot.
 - `application_http_requests` and `application_http_errors`: emitted only when the Bridge metrics payload contains the corresponding HTTP counter/timing keys.
-- `application_events`: emitted from the Bridge event collector when bounded event records exist. Supported event types are HTTP 5xx responses, application exceptions, queue job failures, scheduled task failures, outbound HTTP failures, and a dropped-event summary. Each event carries timestamp, event type, and severity; exception messages and request payloads are not included. The Bridge caps the in-memory event queue at 100 entries and reports dropped events.
+- `application_events`: emitted from the Bridge event collector when bounded event records exist and both Central and Agent log-telemetry gates are enabled. Supported event types are HTTP 5xx responses, application exceptions, queue job failures, scheduled task failures, outbound HTTP failures, and a dropped-event summary. Each event carries timestamp, event type, and severity; exception messages and request payloads are not included. The Bridge caps the in-memory event queue at 100 entries and reports dropped events.
 - `database_metrics` and `database_connections`: emitted from the actual Bridge database response when available or degraded and data is present.
 - `queue_metrics` and `queue_jobs`: emitted from the actual queue response; the dedicated jobs stream requires an available `job_metrics` group.
 - `scheduler_metrics` and `scheduler_events`: emitted from the actual scheduler response; the dedicated events stream requires an available `task_metrics` group.

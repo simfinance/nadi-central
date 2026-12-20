@@ -69,6 +69,9 @@ class AgentControlController extends Controller
                 ],
                 'applications' => $applications,
                 'commands' => [],
+                'telemetry' => [
+                    'logs_enabled' => (bool) config('nadi.telemetry.logs_enabled', false),
+                ],
                 'server_time' => now()->toIso8601String(),
             ],
         ]);
