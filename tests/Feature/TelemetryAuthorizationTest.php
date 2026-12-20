@@ -15,6 +15,20 @@ class TelemetryAuthorizationTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function test_agent_telemetry_is_rejected_until_agent_is_approved(): void
+    {
+        $identity = $this->createIdentity('approved');
+
+        $identity['agent']->status = 'pending';
+        $identity['agent']->save();
+
+        $this->assertAuthorizationRejected(
+            $this->payload('application_metrics', $identity['application']->id),
+            $identity['agent'],
+            403
+        );
+    }
+
     public function test_application_telemetry_is_rejected_while_registration_is_pending(): void
     {
         $identity = $this->createIdentity('pending');
@@ -76,6 +90,9 @@ class TelemetryAuthorizationTest extends TestCase
             $identity['agent'],
             403
         );
+
+        $identity['agent']->status = 'approved';
+        $identity['agent']->save();
 
         $identity['application']->registration_status = 'approved';
         $identity['application']->activation_status = 'active';
@@ -159,7 +176,7 @@ class TelemetryAuthorizationTest extends TestCase
             'agent_version' => '1.0.0',
             'protocol_version' => '1',
             'installation_state' => 'installed',
-            'status' => 'registered',
+            'status' => $status === 'approved' ? 'approved' : 'pending',
         ]);
 
         $approved = $status === 'approved';

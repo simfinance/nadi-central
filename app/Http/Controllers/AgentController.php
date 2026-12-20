@@ -46,9 +46,9 @@ class AgentController extends Controller
 
         $totalAgents = NadiAgent::count();
 
-        $registeredAgents = NadiAgent::where(
+        $registeredAgents = NadiAgent::whereIn(
             'status',
-            'registered'
+            ['pending', 'approved']
         )->count();
 
         $installedAgents = NadiAgent::where(

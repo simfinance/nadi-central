@@ -60,6 +60,7 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.agent_instance_id', $agentInstanceId)
+            ->assertJsonPath('data.agent_status', 'pending')
             ->assertJsonPath('data.applications.0.registration_status', 'pending')
             ->assertJsonPath('data.applications.0.activation_status', 'pending')
             ->assertJsonPath('data.applications.0.monitoring_status', 'dormant')
@@ -109,6 +110,7 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
 
         $approvedPoll
             ->assertOk()
+            ->assertJsonPath('data.agent.status', 'approved')
             ->assertJsonPath('data.applications.0.registration_status', 'approved')
             ->assertJsonPath('data.applications.0.activation_status', 'active')
             ->assertJsonPath('data.applications.0.monitoring_status', 'active')

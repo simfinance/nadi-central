@@ -44,7 +44,6 @@ class EnrollmentService
                     'agent_version' => $data['agent']['agent_version'],
                     'protocol_version' => $data['agent']['protocol_version'],
                     'installation_state' => 'installed',
-                    'status' => 'registered',
                     'installed_at' => $agent->installed_at ?? now(),
                     'uninstalled_at' => null,
                 ]);
@@ -66,7 +65,7 @@ class EnrollmentService
                     'agent_version' => $data['agent']['agent_version'],
                     'protocol_version' => $data['agent']['protocol_version'],
                     'installation_state' => 'installed',
-                    'status' => 'registered',
+                    'status' => 'pending',
                     'installed_at' => now(),
                 ]);
             }
@@ -148,7 +147,7 @@ class EnrollmentService
             return [
                 'response' => [
                     'success' => true,
-                    'message' => 'Agent registered. Application monitoring waits for admin approval.',
+                    'message' => 'Agent registered and waiting for administrator approval.',
                     'data' => [
                         'server_id' => $server->id,
                         'agent_id' => $agent->id,

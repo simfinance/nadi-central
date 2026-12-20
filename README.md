@@ -6,7 +6,7 @@ NADI Central is the control plane and monitoring backend for NADI Agents and the
 
 - Register Agent instances and their server identities.
 - Register the Laravel applications managed by each Agent.
-- Keep new registrations pending until an administrator approves them.
+- Keep new Agent registrations pending until the administrator approves an application registration attached to that Agent.
 - Publish control-poll status and per-application monitoring state.
 - Accept telemetry only for the registered Agent/server/application relationship and only after administrator approval.
 - Forward metrics to Prometheus Remote Write and structured logs/events to Loki Push.
@@ -15,9 +15,9 @@ NADI Central is the control plane and monitoring backend for NADI Agents and the
 
 1. The Laravel installer downloads the Agent release manifest and binary over HTTPS.
 2. The Agent registers with Central using its public `agent_instance_id`; no enrollment token or bearer credential is required.
-3. Central creates pending Agent and application registrations.
+3. Central creates a pending Agent record and pending application registrations.
 4. The Agent polls Central for current approval and monitoring state.
-5. A Central administrator approves the Agent and each application.
+5. A Central administrator approves application registrations. The first approved application also marks its Agent as approved; additional applications remain independently gated.
 6. Central reports the approved state through control polling.
 7. Only then does the Agent collect and submit operational telemetry.
 
@@ -27,7 +27,7 @@ The Agent initiates all connections outbound over HTTPS. Central does not pull t
 
 `agent_instance_id` is a public identifier, not a secret or bearer token. Enrollment, control polling, and telemetry ingestion do not use Agent credentials, application credentials, Activation Grants, enrollment tokens, or signed payloads.
 
-Central validates the Agent/server/application ownership relationship and enforces administrator approval before accepting telemetry. The administrative console and its user authentication remain protected independently.
+Central validates the Agent/server/application ownership relationship, requires the Agent to be approved, and enforces each application's independent approval state before accepting telemetry. The administrative console and its user authentication remain protected independently.
 
 ## Agent-facing API
 
