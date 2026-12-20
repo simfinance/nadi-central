@@ -292,7 +292,7 @@ class PrometheusDatabaseTelemetryExportTest extends TestCase
             'agent_version' => '1.0.0',
             'protocol_version' => '1',
             'installation_state' => 'installed',
-            'status' => 'registered',
+            'status' => 'approved',
         ]);
 
         $application = NadiApplication::create([

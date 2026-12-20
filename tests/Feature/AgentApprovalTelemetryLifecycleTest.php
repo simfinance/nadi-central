@@ -63,8 +63,7 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
             ->assertJsonPath('data.agent_status', 'pending')
             ->assertJsonPath('data.applications.0.registration_status', 'pending')
             ->assertJsonPath('data.applications.0.activation_status', 'pending')
-            ->assertJsonPath('data.applications.0.monitoring_status', 'dormant')
-            ->assertJsonPath('data.telemetry.logs_enabled', false);
+            ->assertJsonPath('data.applications.0.monitoring_status', 'dormant');
 
         $applicationId = $enrollment->json('data.applications.0.application_id');
 
@@ -75,6 +74,7 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
         $pendingPoll
             ->assertOk()
             ->assertJsonPath('data.agent.status', 'pending')
+            ->assertJsonPath('data.telemetry.logs_enabled', false)
             ->assertJsonPath('data.applications.0.monitoring_enabled', false);
 
         $pendingBatch = $this->makeTelemetryBatch(
