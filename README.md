@@ -54,7 +54,7 @@ Implemented streams include:
 - Queue and scheduler metrics/events.
 - Redacted application logs and explicitly enabled Nginx/system error logs.
 
-Application events are structured log records sent to Loki. Numeric metric streams are sent to Prometheus Remote Write. Unsupported or unavailable sources are not replaced with synthetic data.
+Application events are structured log records sent to Loki only when Central's `NADI_TELEMETRY_LOGS_ENABLED` setting is true; this setting defaults to false and is reported to Agents in Control Poll. Numeric metric streams are sent to Prometheus Remote Write. Unsupported or unavailable sources are not replaced with synthetic data.
 
 ## Configuration and operations
 
