@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\ApprovalWorkflowController;
+use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -87,26 +89,19 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
             'batch_id' => $pendingBatch['batch_id'],
         ]);
 
-        /*
-         * This state transition represents the persisted result of the
-         * administrator approval action. The Control Poll and telemetry
-         * endpoints below are exercised through their real HTTP routes.
-         */
-        DB::table('nadi_applications')
-            ->where('id', $applicationId)
-            ->update([
-                'registration_status' => 'approved',
-                'activation_status' => 'active',
-                'monitoring_status' => 'active',
-                'monitoring_suspended_at' => null,
-            ]);
-
-        DB::table('nadi_registrations')
+        $registrationId = DB::table('nadi_registrations')
             ->where('application_id', $applicationId)
-            ->update([
-                'registration_status' => 'approved',
-                'reviewed_at' => now('UTC')->format('Y-m-d H:i:s.u'),
-            ]);
+            ->value('id');
+
+        $this->actingAs(User::factory()->create());
+
+        $approvalResponse = app(ApprovalWorkflowController::class)
+            ->approve($registrationId);
+
+        $this->assertSame(
+            route('management.approval-workflow'),
+            $approvalResponse->getTargetUrl()
+        );
 
         $approvedPoll = $this->postJson('/api/v1/nadi/agent/control/poll', [
             'agent_instance_id' => $agentInstanceId,
