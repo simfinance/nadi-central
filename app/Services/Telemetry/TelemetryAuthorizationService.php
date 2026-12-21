@@ -47,14 +47,6 @@ class TelemetryAuthorizationService
         NadiAgent $agent
     ): array
     {
-        if ($agent->status !== 'approved')
-        {
-            throw new HttpException(
-                403,
-                'Agent registration is not approved.'
-            );
-        }
-
         $applications = [];
 
         foreach ($payload['records'] as $index => $record)
@@ -74,6 +66,14 @@ class TelemetryAuthorizationService
 
             if (($definition['scope'] ?? null) === 'server')
             {
+                if ($agent->status !== 'approved')
+                {
+                    throw new HttpException(
+                        403,
+                        'Agent Core registration is not approved.'
+                    );
+                }
+
                 if ($applicationId !== null)
                 {
                     throw new HttpException(
