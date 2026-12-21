@@ -38,14 +38,6 @@ class TelemetryIngestionService
             );
         }
 
-        if ($agent->installation_state !== 'installed')
-        {
-            throw new HttpException(
-                403,
-                'Agent installation is inactive.'
-            );
-        }
-
         $this->validatePayloadLimits($payload);
 
         $payloadHash = hash(
@@ -386,16 +378,24 @@ class TelemetryIngestionService
             );
         }
 
-        if ($scope === 'server' && $applicationId !== null)
+        if ($scope === 'server')
         {
-            throw new HttpException(
-                422,
-                'Server-scoped telemetry must not include an application ID.'
-            );
-        }
+            if ($applicationId !== null)
+            {
+                throw new HttpException(
+                    422,
+                    'Server-scoped telemetry must not include an application ID.'
+                );
+            }
 
-        if (!$applicationId)
-        {
+            if ($agent->installation_state !== 'installed')
+            {
+                throw new HttpException(
+                    403,
+                    'Agent Core installation is inactive.'
+                );
+            }
+
             return;
         }
 
@@ -436,8 +436,7 @@ class TelemetryIngestionService
         NadiAgent $agent
     ): bool
     {
-        return $agent->installation_state === 'installed'
-            && $application->agent_id === $agent->id
+        return $application->agent_id === $agent->id
             && $application->registration_status === 'approved'
             && $application->activation_status === 'active'
             && $application->monitoring_status === 'active'
