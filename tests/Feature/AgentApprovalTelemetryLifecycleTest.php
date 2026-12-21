@@ -333,6 +333,34 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
         )->assertForbidden();
     }
 
+    public function test_agent_core_can_enroll_without_laravel_applications(): void
+    {
+        $agentInstanceId = (string) Str::uuid();
+
+        $enrollment = $this->postJson('/api/v1/nadi/agent/enroll', [
+            'request_id' => (string) Str::uuid(),
+            'server' => [
+                'hostname' => 'nadi-core-only-' . Str::uuid(),
+                'ip_address' => '127.0.0.1',
+                'os_name' => 'Ubuntu',
+                'os_version' => '24.04',
+                'architecture' => 'x86_64',
+            ],
+            'agent' => [
+                'agent_instance_id' => $agentInstanceId,
+                'agent_version' => '1.0.0',
+                'protocol_version' => '1.0',
+            ],
+            'applications' => [],
+        ]);
+
+        $enrollment
+            ->assertCreated()
+            ->assertJsonPath('data.agent_status', 'pending')
+            ->assertJsonPath('data.installation_state', 'installed')
+            ->assertJsonPath('data.applications', []);
+    }
+
     private function makeTelemetryBatch(
         string $agentInstanceId,
         string $applicationId
