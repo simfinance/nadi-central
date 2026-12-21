@@ -76,6 +76,24 @@ class TelemetryAuthorizationTest extends TestCase
         );
     }
 
+    public function test_application_telemetry_does_not_require_agent_core_to_be_installed(): void
+    {
+        $identity = $this->createIdentity('approved');
+        $identity['agent']->installation_state = 'uninstalled';
+        $identity['agent']->save();
+
+        $authorized = app(TelemetryAuthorizationService::class)
+            ->authorizeAndSanitize(
+                $this->payload('application_metrics', $identity['application']->id),
+                $identity['agent']
+            );
+
+        $this->assertSame(
+            'application_metrics',
+            $authorized['records'][0]['stream']
+        );
+    }
+
     public function test_approved_application_can_send_application_metrics_without_activation_grant(): void
     {
         $identity = $this->createIdentity('approved');
