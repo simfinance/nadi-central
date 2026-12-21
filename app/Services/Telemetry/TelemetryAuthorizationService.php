@@ -66,11 +66,14 @@ class TelemetryAuthorizationService
 
             if (($definition['scope'] ?? null) === 'server')
             {
-                if ($agent->status !== 'approved')
+                if (
+                    $agent->installation_state !== 'installed'
+                    || $agent->status !== 'approved'
+                )
                 {
                     throw new HttpException(
                         403,
-                        'Agent Core registration is not approved.'
+                        'Agent Core is not installed, approved, or active.'
                     );
                 }
 
