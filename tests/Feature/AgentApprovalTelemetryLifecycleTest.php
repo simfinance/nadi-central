@@ -113,6 +113,16 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
             'status' => 'pending',
         ]);
 
+        $applicationApprovedPoll = $this->postJson('/api/v1/nadi/agent/control/poll', [
+            'agent_instance_id' => $agentInstanceId,
+        ]);
+
+        $applicationApprovedPoll
+            ->assertOk()
+            ->assertJsonPath('data.agent.status', 'pending')
+            ->assertJsonPath('data.applications.0.registration_status', 'approved')
+            ->assertJsonPath('data.applications.0.monitoring_enabled', false);
+
         $agentId = $enrollment->json('data.agent_id');
         $agentApprovalResponse = app(AgentApprovalController::class)
             ->approve($agentId);
