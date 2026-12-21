@@ -53,6 +53,19 @@ class TelemetryAuthorizationTest extends TestCase
         );
     }
 
+    public function test_suspended_agent_cannot_send_application_telemetry(): void
+    {
+        $identity = $this->createIdentity('approved');
+        $identity['agent']->status = 'suspended';
+        $identity['agent']->save();
+
+        $this->assertAuthorizationRejected(
+            $this->payload('application_metrics', $identity['application']->id),
+            $identity['agent'],
+            403
+        );
+    }
+
     public function test_approved_application_can_send_application_metrics_without_activation_grant(): void
     {
         $identity = $this->createIdentity('approved');
