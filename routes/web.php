@@ -106,6 +106,7 @@ Route::middleware(['auth', 'mfa'])->group(function () {
             Route::get('/agents', [AgentController::class, 'index'])->name('agents');
             Route::get('/agent-approvals', [AgentApprovalController::class, 'index'])->name('agent-approvals');
             Route::post('/agents/{agent}/approve', [AgentApprovalController::class, 'approve'])->name('agents.approve');
+            Route::post('/agents/{agent}/reject', [AgentApprovalController::class, 'reject'])->name('agents.reject');
             Route::post('/agents/{agent}/suspend', [AgentApprovalController::class, 'suspend'])->name('agents.suspend');
             Route::post('/agents/{agent}/reactivate', [AgentApprovalController::class, 'reactivate'])->name('agents.reactivate');
             Route::get('/registrations', [RegistrationController::class, 'index'])->name('registrations');
