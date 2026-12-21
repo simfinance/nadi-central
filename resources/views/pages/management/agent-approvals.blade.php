@@ -50,7 +50,7 @@
                             <td>{{ number_format($agent->applications_count) }}</td>
                             <td><span class="badge text-bg-secondary">{{ ucfirst($agent->status) }}</span></td>
                             <td class="text-end">
-                                @if ($agent->status === 'pending')
+                                @if (in_array($agent->status, ['pending', 'registered'], true))
                                     <form method="POST" action="{{ route('management.agents.approve', $agent->id) }}" class="d-inline">
                                         @csrf
                                         <button type="submit" class="btn btn-sm btn-success">Approve Agent Core</button>
