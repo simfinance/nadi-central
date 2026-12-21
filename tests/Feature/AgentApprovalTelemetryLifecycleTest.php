@@ -183,6 +183,45 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
             'record_id' => $approvedBatch['records'][1]['record_id'],
             'application_id' => $applicationId,
         ]);
+
+        DB::table('nadi_agents')
+            ->where('agent_instance_id', $agentInstanceId)
+            ->update([
+                'installation_state' => 'uninstalled',
+            ]);
+
+        $applicationControl = $this->postJson('/api/v1/nadi/agent/control/poll', [
+            'agent_instance_id' => $agentInstanceId,
+        ]);
+
+        $applicationControl
+            ->assertOk()
+            ->assertJsonPath('data.agent.installation_state', 'uninstalled')
+            ->assertJsonPath('data.applications.0.monitoring_enabled', true);
+
+        $applicationOnlyBatch = $this->makeTelemetryBatch(
+            $agentInstanceId,
+            $applicationId
+        );
+
+        $applicationOnlyBatch['batch_id'] = (string) Str::uuid();
+        $applicationOnlyBatch['records'] = [
+            $applicationOnlyBatch['records'][1],
+        ];
+        $applicationOnlyBatch['records'][0]['record_id'] = (string) Str::uuid();
+        $applicationOnlyBatch['records'][0]['sequence'] = 2;
+
+        $applicationAccepted = $this->postJson(
+            '/api/v1/nadi/agent/telemetry/batches',
+            $applicationOnlyBatch
+        );
+
+        $applicationAccepted
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.status', 'accepted')
+            ->assertJsonPath('data.record_count', 1)
+            ->assertJsonPath('data.accepted_count', 1);
     }
 
     private function makeTelemetryBatch(
