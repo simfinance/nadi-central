@@ -84,14 +84,5 @@ Route::prefix('v1/nadi')->group(function ()
             ->middleware('throttle:120,1')
             ->name('api.nadi.agent.telemetry.batches');
 
-        Route::middleware('nadi.agent')->group(function ()
-        {
-            Route::post(
-                '/commands/{commandId}/ack',
-                [AgentControlController::class, 'acknowledge']
-            )
-                ->name('api.nadi.agent.commands.ack');
-
-        });
     });
 });
