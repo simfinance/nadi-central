@@ -36,7 +36,8 @@ class AgentControlController extends Controller
         $applications = $agent->applications->map(function ($application)
         {
             $enabled = (
-                $application->registration_status === 'approved'
+                $agent->status === 'approved'
+                && $application->registration_status === 'approved'
                 && $application->activation_status === 'active'
                 && $application->monitoring_status === 'active'
                 && $application->monitoring_suspended_at === null
