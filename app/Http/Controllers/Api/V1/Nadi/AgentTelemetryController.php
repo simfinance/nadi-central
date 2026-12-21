@@ -52,14 +52,13 @@ class AgentTelemetryController extends Controller
         $payload = $validator->validated();
         $agent = NadiAgent::query()
             ->where('agent_instance_id', $payload['agent_instance_id'])
-            ->where('installation_state', 'installed')
             ->first();
 
         if (!$agent)
         {
             return response()->json([
                 'success' => false,
-                'message' => 'Agent is not registered or is not installed.',
+                'message' => 'Agent registration was not found.',
             ], 404);
         }
 
