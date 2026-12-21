@@ -76,7 +76,7 @@ class AgentTelemetryEndpointTest extends TestCase
         $this->postJson(
             '/api/v1/nadi/agent/telemetry/batches',
             $this->makePayload()
-        )->assertNotFound();
+        )->assertForbidden();
     }
 
     public function test_telemetry_endpoint_accepts_approved_agent_payload(): void
