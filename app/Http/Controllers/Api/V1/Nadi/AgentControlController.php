@@ -33,7 +33,7 @@ class AgentControlController extends Controller
             'last_control_at' => now(),
         ]);
 
-        $applications = $agent->applications->map(function ($application)
+        $applications = $agent->applications->map(function ($application) use ($agent)
         {
             $enabled = (
                 $agent->status === 'approved'
