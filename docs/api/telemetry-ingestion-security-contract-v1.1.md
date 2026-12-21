@@ -39,4 +39,4 @@ Agent Core sends host, OS, service, Nginx, and server-log telemetry directly to 
 
 ## Compatibility note
 
-The current deployed implementation may still contain legacy credential middleware, grant-era schema, or Agent-Core-mediated application delivery. Those are migration gaps, not requirements. Bring implementation and tests into alignment with the authoritative decision; do not preserve obsolete security flows merely because legacy code remains.
+The Central baseline no longer creates agent credentials, application credentials, or signed activation-grant tables. Migration `2026_12_21_000001_drop_legacy_credentials_and_activation_grants` removes those tables from existing databases. The old acknowledgement migration is retained as a guarded historical migration and is a no-op when the grant table is absent. Do not restore the retired tables or bearer/signature flows.
