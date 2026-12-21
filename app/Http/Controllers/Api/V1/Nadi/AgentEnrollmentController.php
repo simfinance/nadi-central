@@ -37,6 +37,17 @@ class AgentEnrollmentController extends Controller
             'applications.*.base_url' => ['required', 'url', 'max:2048'],
         ]);
 
+        if (
+            !(bool) ($validated['agent']['core_installed'] ?? true)
+            && empty($validated['applications'])
+        )
+        {
+            return response()->json([
+                'success' => false,
+                'message' => 'Laravel-only enrollment requires at least one application registration.',
+            ], 422);
+        }
+
         try
         {
             $result = $enrollmentService->enroll($validated);
