@@ -28,7 +28,7 @@ class AgentEnrollmentController extends Controller
             'agent.agent_version' => ['required', 'string', 'max:50'],
             'agent.protocol_version' => ['required', 'string', 'max:30'],
             'agent.core_installed' => ['sometimes', 'boolean'],
-            'applications' => ['required', 'array', 'min:1', 'max:20'],
+            'applications' => ['sometimes', 'array', 'max:20'],
             'applications.*.application_key' => ['required', 'string', 'max:100', 'distinct'],
             'applications.*.application_name' => ['required', 'string', 'max:255'],
             'applications.*.environment' => ['required', 'string', 'max:50'],
