@@ -15,37 +15,6 @@
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
---
--- Table structure for table `nadi_activation_grants`
---
-
-DROP TABLE IF EXISTS `nadi_activation_grants`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `nadi_activation_grants` (
-  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `application_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `agent_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `registration_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `grant_version` int unsigned NOT NULL DEFAULT '1',
-  `key_id` varchar(100) NOT NULL,
-  `grant_payload` json NOT NULL,
-  `signature` text NOT NULL,
-  `grant_status` varchar(30) NOT NULL DEFAULT 'active',
-  `issued_at` datetime(6) NOT NULL,
-  `expires_at` datetime(6) NOT NULL,
-  `revoked_at` datetime(6) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  KEY `idx_nadi_grants_application` (`application_id`),
-  KEY `idx_nadi_grants_agent` (`agent_id`),
-  KEY `idx_nadi_grants_registration` (`registration_id`),
-  KEY `idx_nadi_grants_status_expiry` (`grant_status`,`expires_at`),
-  CONSTRAINT `fk_nadi_grants_agent` FOREIGN KEY (`agent_id`) REFERENCES `nadi_agents` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
-  CONSTRAINT `fk_nadi_grants_application` FOREIGN KEY (`application_id`) REFERENCES `nadi_applications` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
-  CONSTRAINT `fk_nadi_grants_registration` FOREIGN KEY (`registration_id`) REFERENCES `nadi_registrations` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 
 --
 -- Table structure for table `nadi_agent_commands`
@@ -103,31 +72,6 @@ CREATE TABLE `nadi_agent_configurations` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
---
--- Table structure for table `nadi_agent_credentials`
---
-
-DROP TABLE IF EXISTS `nadi_agent_credentials`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `nadi_agent_credentials` (
-  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `agent_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `credential_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `key_version` varchar(30) DEFAULT NULL,
-  `status` varchar(30) NOT NULL DEFAULT 'active',
-  `issued_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `expires_at` datetime(6) DEFAULT NULL,
-  `revoked_at` datetime(6) DEFAULT NULL,
-  `last_used_at` datetime(6) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_nadi_agent_credential_hash` (`credential_hash`),
-  KEY `idx_nadi_agent_credentials_agent` (`agent_id`),
-  KEY `idx_nadi_agent_credentials_status` (`status`),
-  CONSTRAINT `fk_nadi_agent_credentials_agent` FOREIGN KEY (`agent_id`) REFERENCES `nadi_agents` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 
 --
 -- Table structure for table `nadi_agents`
@@ -160,31 +104,6 @@ CREATE TABLE `nadi_agents` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
---
--- Table structure for table `nadi_application_credentials`
---
-
-DROP TABLE IF EXISTS `nadi_application_credentials`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `nadi_application_credentials` (
-  `id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `application_id` char(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `credential_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `key_version` varchar(30) DEFAULT NULL,
-  `status` varchar(30) NOT NULL DEFAULT 'active',
-  `issued_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  `expires_at` datetime(6) DEFAULT NULL,
-  `revoked_at` datetime(6) DEFAULT NULL,
-  `last_used_at` datetime(6) DEFAULT NULL,
-  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_nadi_application_credential_hash` (`credential_hash`),
-  KEY `idx_nadi_application_credentials_app` (`application_id`),
-  KEY `idx_nadi_application_credentials_status` (`status`),
-  CONSTRAINT `fk_nadi_application_credentials_application` FOREIGN KEY (`application_id`) REFERENCES `nadi_applications` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 
 --
 -- Table structure for table `nadi_application_endpoints`
