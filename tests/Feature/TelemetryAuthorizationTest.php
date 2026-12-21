@@ -94,11 +94,9 @@ class TelemetryAuthorizationTest extends TestCase
         );
     }
 
-    public function test_server_metrics_require_at_least_one_approved_application(): void
+    public function test_server_metrics_require_agent_approval_but_not_application_approval(): void
     {
         $identity = $this->createIdentity('pending');
-        $identity['agent']->status = 'approved';
-        $identity['agent']->save();
 
         $this->assertAuthorizationRejected(
             $this->payload('server_metrics'),
@@ -109,11 +107,6 @@ class TelemetryAuthorizationTest extends TestCase
         $identity['agent']->status = 'approved';
         $identity['agent']->save();
 
-        $identity['application']->registration_status = 'approved';
-        $identity['application']->activation_status = 'active';
-        $identity['application']->monitoring_status = 'active';
-        $identity['application']->save();
-
         $authorized = app(TelemetryAuthorizationService::class)
             ->authorizeAndSanitize(
                 $this->payload('server_metrics'),
@@ -123,6 +116,11 @@ class TelemetryAuthorizationTest extends TestCase
         $this->assertSame(
             'server_metrics',
             $authorized['records'][0]['stream']
+        );
+
+        $this->assertSame(
+            'pending',
+            $identity['application']->registration_status
         );
     }
 
