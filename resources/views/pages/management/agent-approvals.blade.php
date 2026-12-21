@@ -55,6 +55,10 @@
                                         @csrf
                                         <button type="submit" class="btn btn-sm btn-success">Approve Agent Core</button>
                                     </form>
+                                    <form method="POST" action="{{ route('management.agents.reject', $agent->id) }}" class="d-inline">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                                    </form>
                                 @elseif ($agent->status === 'approved')
                                     <form method="POST" action="{{ route('management.agents.suspend', $agent->id) }}" class="d-inline">
                                         @csrf
