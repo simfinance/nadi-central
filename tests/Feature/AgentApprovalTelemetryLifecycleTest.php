@@ -121,7 +121,7 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.agent.status', 'pending')
             ->assertJsonPath('data.applications.0.registration_status', 'approved')
-            ->assertJsonPath('data.applications.0.monitoring_enabled', false);
+            ->assertJsonPath('data.applications.0.monitoring_enabled', true);
 
         $agentId = $enrollment->json('data.agent_id');
         $agentApprovalResponse = app(AgentApprovalController::class)
