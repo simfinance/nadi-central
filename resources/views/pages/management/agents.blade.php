@@ -8,23 +8,23 @@
 <div class="agents-page">
     <div class="agents-header">
         <div>
-            <h1>Agents</h1>
-            <p>Inventory of registered NADI Agent Core instances.</p>
+            <h1>Agent &amp; Server Inventory</h1>
+            <p>Server identities registered by Agent Core and Laravel Agent installations.</p>
         </div>
         <a href="{{ route('management.agent-approvals') }}" class="agents-button agents-button-primary">Agent Core Approval</a>
     </div>
 
     <div class="agents-summary">
         <div class="agents-summary-card">
-            <span>Total Agents</span>
+            <span>Producer Identities</span>
             <strong>{{ number_format($totalAgents) }}</strong>
         </div>
         <div class="agents-summary-card">
-            <span>Installed</span>
+            <span>Agent Core Installed</span>
             <strong>{{ number_format($installedAgents) }}</strong>
         </div>
         <div class="agents-summary-card">
-            <span>Uninstalled</span>
+            <span>Agent Core Not Installed</span>
             <strong>{{ number_format($uninstalledAgents) }}</strong>
         </div>
     </div>
@@ -62,8 +62,8 @@
                         <th>Agent Instance</th>
                         <th>Server</th>
                         <th>Version</th>
-                        <th>Installation</th>
-                        <th>Approval</th>
+                        <th>Agent Core Runtime</th>
+                        <th>Agent Core Approval</th>
                         <th>Applications</th>
                         <th>Last Heartbeat</th>
                         <th>Installed At</th>
@@ -84,8 +84,14 @@
                                 {{ $agent->agent_version ?? '—' }}
                                 <small>Protocol {{ $agent->protocol_version ?? '—' }}</small>
                             </td>
-                            <td>{{ ucfirst(str_replace('_', ' ', $agent->installation_state)) }}</td>
-                            <td><span class="agents-status">{{ ucfirst($agent->status) }}</span></td>
+                            <td>{{ $agent->installation_state === 'installed' ? 'Installed' : 'Not installed' }}</td>
+                            <td>
+                                @if ($agent->installation_state === 'installed')
+                                    <span class="agents-status">{{ ucfirst($agent->status) }}</span>
+                                @else
+                                    <span class="agents-muted">Not applicable</span>
+                                @endif
+                            </td>
                             <td>{{ number_format($agent->applications_count) }}</td>
                             <td>
                                 @if ($agent->last_heartbeat_at)
