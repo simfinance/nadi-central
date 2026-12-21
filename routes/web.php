@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\AgentController;
+use App\Http\Controllers\AgentApprovalController;
 use App\Http\Controllers\ServerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\CentralHealthController;
