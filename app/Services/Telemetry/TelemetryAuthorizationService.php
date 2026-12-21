@@ -82,21 +82,6 @@ class TelemetryAuthorizationService
                     );
                 }
 
-                $hasApprovedApplication = NadiApplication::query()
-                    ->where('agent_id', $agent->id)
-                    ->where('registration_status', 'approved')
-                    ->where('activation_status', 'active')
-                    ->where('monitoring_status', 'active')
-                    ->whereNull('monitoring_suspended_at')
-                    ->exists();
-
-                if (!$hasApprovedApplication)
-                {
-                    throw new HttpException(
-                        403,
-                        'Server telemetry is available only after an application is approved.'
-                    );
-                }
             }
             else
             {
