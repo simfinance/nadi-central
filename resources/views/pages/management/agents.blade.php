@@ -35,14 +35,6 @@
         </div>
     </div>
 
-    @if (session('success'))
-        <div class="alert alert-success" role="alert">{{ session('success') }}</div>
-    @endif
-
-    @if (session('error'))
-        <div class="alert alert-warning" role="alert">{{ session('error') }}</div>
-    @endif
-
     <div class="card">
         <div class="card-header">
             <strong>Agent Inventory</strong>
@@ -130,9 +122,7 @@
                                     <span class="text-muted">Never</span>
                                 @endif
                             </td>
-                            <td>
-                                {{ $agent->installed_at?->format('d M Y H:i:s') ?? '—' }}
-                            </td>
+                            <td>{{ $agent->installed_at?->format('d M Y H:i:s') ?? '—' }}</td>
                         </tr>
                     @empty
                         <tr>
