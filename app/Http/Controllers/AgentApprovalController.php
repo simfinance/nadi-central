@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Models\\NadiAgent;
-use Illuminate\\Http\\RedirectResponse;
-use Illuminate\\View\\View;
+use App\Models\NadiAgent;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
 
 class AgentApprovalController extends Controller
 {
