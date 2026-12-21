@@ -78,7 +78,7 @@ class EnrollmentService
 
             $applicationResponses = [];
 
-            foreach ($data['applications'] as $applicationData)
+            foreach ($data['applications'] ?? [] as $applicationData)
             {
                 $application = NadiApplication::query()
                     ->where('application_key', $applicationData['application_key'])
