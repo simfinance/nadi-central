@@ -153,7 +153,7 @@ class EnrollmentService
             return [
                 'response' => [
                     'success' => true,
-                    'message' => 'Agent registered and waiting for administrator approval.',
+                    'message' => 'Registration received and waiting for approval of applicable producer scopes.',
                     'data' => [
                         'server_id' => $server->id,
                         'agent_id' => $agent->id,
