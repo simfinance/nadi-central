@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\ApprovalWorkflowController;
+use App\Http\Controllers\AgentApprovalController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -105,6 +106,20 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
         $this->assertSame(
             route('management.approval-workflow'),
             $approvalResponse->getTargetUrl()
+        );
+
+        $this->assertDatabaseHas('nadi_agents', [
+            'agent_instance_id' => $agentInstanceId,
+            'status' => 'pending',
+        ]);
+
+        $agentId = $enrollment->json('data.agent_id');
+        $agentApprovalResponse = app(AgentApprovalController::class)
+            ->approve($agentId);
+
+        $this->assertSame(
+            route('management.agent-approvals'),
+            $agentApprovalResponse->getTargetUrl()
         );
 
         $this->assertDatabaseHas('nadi_agents', [
