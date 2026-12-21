@@ -280,7 +280,7 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
             ->value('id');
 
         $this->actingAs(User::factory()->create([
-            'username' => 'nadi-laravel-admin-' . Str::uuid(),
+            'username' => 'laravel-admin-' . Str::random(8),
         ]));
 
         app(ApprovalWorkflowController::class)->approve($registrationId);
