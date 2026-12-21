@@ -15,17 +15,22 @@ class TelemetryAuthorizationTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_agent_telemetry_is_rejected_until_agent_is_approved(): void
+    public function test_application_telemetry_does_not_require_agent_core_approval(): void
     {
         $identity = $this->createIdentity('approved');
 
         $identity['agent']->status = 'pending';
         $identity['agent']->save();
 
-        $this->assertAuthorizationRejected(
-            $this->payload('application_metrics', $identity['application']->id),
-            $identity['agent'],
-            403
+        $authorized = app(TelemetryAuthorizationService::class)
+            ->authorizeAndSanitize(
+                $this->payload('application_metrics', $identity['application']->id),
+                $identity['agent']
+            );
+
+        $this->assertSame(
+            'application_metrics',
+            $authorized['records'][0]['stream']
         );
     }
 
@@ -53,16 +58,21 @@ class TelemetryAuthorizationTest extends TestCase
         );
     }
 
-    public function test_suspended_agent_cannot_send_application_telemetry(): void
+    public function test_suspended_agent_core_does_not_block_approved_application_telemetry(): void
     {
         $identity = $this->createIdentity('approved');
         $identity['agent']->status = 'suspended';
         $identity['agent']->save();
 
-        $this->assertAuthorizationRejected(
-            $this->payload('application_metrics', $identity['application']->id),
-            $identity['agent'],
-            403
+        $authorized = app(TelemetryAuthorizationService::class)
+            ->authorizeAndSanitize(
+                $this->payload('application_metrics', $identity['application']->id),
+                $identity['agent']
+            );
+
+        $this->assertSame(
+            'application_metrics',
+            $authorized['records'][0]['stream']
         );
     }
 
