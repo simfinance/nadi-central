@@ -44,6 +44,29 @@ class AgentApprovalController extends Controller
             ->with('success', 'Agent Core berhasil disetujui.');
     }
 
+    public function reject(string $agent): RedirectResponse
+    {
+        $record = NadiAgent::query()
+            ->whereKey($agent)
+            ->where('installation_state', 'installed')
+            ->firstOrFail();
+
+        if ($record->status !== 'pending')
+        {
+            return redirect()
+                ->route('management.agent-approvals')
+                ->with('error', 'Hanya Agent Core berstatus pending yang dapat ditolak.');
+        }
+
+        $record->update([
+            'status' => 'rejected',
+        ]);
+
+        return redirect()
+            ->route('management.agent-approvals')
+            ->with('success', 'Registrasi Agent Core berhasil ditolak.');
+    }
+
     public function suspend(string $agent): RedirectResponse
     {
         $record = NadiAgent::query()
