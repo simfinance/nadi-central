@@ -14,11 +14,11 @@
 
 Central accepts a record only when:
 
-1. The producer is registered and installed.
-2. The producer is approved and active.
-3. The record's stream and scope are recognized.
-4. For application-scoped records, the application belongs to that producer and is approved, active, and not suspended.
-5. For host-scoped records, the host producer is approved and active under Central's host monitoring policy.
+1. The sender's Agent Core/server registration exists and is installed.
+2. The record's stream and scope are recognized.
+3. For host-scoped records, the Agent Core registration is approved and active.
+4. For application-scoped records, the application belongs to the registered server association and its own registration is approved, activation is active, monitoring is active, and it is not suspended.
+5. Application-scoped telemetry is authorized by the application's own approval state; it does not require Agent Core approval. Agent Core approval must not implicitly approve or block a Laravel application producer.
 6. The payload is within size, shape, timestamp, and stream constraints.
 
 There are no signed grants, Ed25519 verification, enrollment tokens, or per-agent/per-application bearer credentials in this contract. Do not add such requirements.
