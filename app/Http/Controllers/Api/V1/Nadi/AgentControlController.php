@@ -16,7 +16,6 @@ class AgentControlController extends Controller
 
         $agent = NadiAgent::query()
             ->where('agent_instance_id', $validated['agent_instance_id'])
-            ->where('installation_state', 'installed')
             ->with('applications.endpoint')
             ->first();
 
@@ -24,7 +23,7 @@ class AgentControlController extends Controller
         {
             return response()->json([
                 'success' => false,
-                'message' => 'Agent is not registered or is not installed.',
+                'message' => 'Agent registration was not found.',
             ], 404);
         }
 
