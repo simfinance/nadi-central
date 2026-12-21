@@ -22,6 +22,7 @@ class EnrollmentService
                 ->first();
 
             $isNewAgent = !$agent;
+            $coreInstalled = (bool) ($data['agent']['core_installed'] ?? true);
 
             if ($agent)
             {
@@ -43,9 +44,13 @@ class EnrollmentService
                 $agent->update([
                     'agent_version' => $data['agent']['agent_version'],
                     'protocol_version' => $data['agent']['protocol_version'],
-                    'installation_state' => 'installed',
-                    'installed_at' => $agent->installed_at ?? now(),
-                    'uninstalled_at' => null,
+                    'installation_state' => $coreInstalled ? 'installed' : 'uninstalled',
+                    'installed_at' => $coreInstalled
+                        ? ($agent->installed_at ?? now())
+                        : $agent->installed_at,
+                    'uninstalled_at' => $coreInstalled
+                        ? null
+                        : ($agent->uninstalled_at ?? now()),
                 ]);
             }
             else
@@ -64,9 +69,10 @@ class EnrollmentService
                     'agent_instance_id' => $data['agent']['agent_instance_id'],
                     'agent_version' => $data['agent']['agent_version'],
                     'protocol_version' => $data['agent']['protocol_version'],
-                    'installation_state' => 'installed',
+                    'installation_state' => $coreInstalled ? 'installed' : 'uninstalled',
                     'status' => 'pending',
-                    'installed_at' => now(),
+                    'installed_at' => $coreInstalled ? now() : null,
+                    'uninstalled_at' => $coreInstalled ? null : now(),
                 ]);
             }
 
@@ -153,6 +159,7 @@ class EnrollmentService
                         'agent_id' => $agent->id,
                         'agent_instance_id' => $agent->agent_instance_id,
                         'agent_status' => $agent->status,
+                        'installation_state' => $agent->installation_state,
                         'control' => [
                             'poll_url' => url('/api/v1/nadi/agent/control/poll'),
                             'poll_interval_seconds' => 30,
