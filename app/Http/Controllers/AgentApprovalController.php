@@ -14,7 +14,7 @@ class AgentApprovalController extends Controller
             ->with('server')
             ->withCount('applications')
             ->where('installation_state', 'installed')
-            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE WHEN status IN ('pending', 'registered') THEN 0 ELSE 1 END")
             ->orderByDesc('created_at')
             ->paginate(20);
 
@@ -28,7 +28,7 @@ class AgentApprovalController extends Controller
             ->where('installation_state', 'installed')
             ->firstOrFail();
 
-        if ($record->status !== 'pending')
+        if (!in_array($record->status, ['pending', 'registered'], true))
         {
             return redirect()
                 ->route('management.agent-approvals')
@@ -51,7 +51,7 @@ class AgentApprovalController extends Controller
             ->where('installation_state', 'installed')
             ->firstOrFail();
 
-        if ($record->status !== 'pending')
+        if (!in_array($record->status, ['pending', 'registered'], true))
         {
             return redirect()
                 ->route('management.agent-approvals')
