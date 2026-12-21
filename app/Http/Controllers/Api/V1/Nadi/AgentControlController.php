@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\V1\Nadi;
 
 use App\Http\Controllers\Controller;
 use App\Models\NadiAgent;
-use App\Models\NadiAgentCommand;
 use Illuminate\Http\Request;
 
 class AgentControlController extends Controller
@@ -75,42 +74,6 @@ class AgentControlController extends Controller
                 ],
                 'server_time' => now()->toIso8601String(),
             ],
-        ]);
-    }
-
-    public function acknowledge(Request $request, string $commandId)
-    {
-        $agent = $request->attributes->get('nadi_agent');
-
-        if (!$agent)
-        {
-            return response()->json([
-                'success' => false,
-                'message' => 'Agent authentication required.',
-            ], 401);
-        }
-
-        $command = NadiAgentCommand::query()
-            ->where('agent_id', $agent->id)
-            ->whereKey($commandId)
-            ->first();
-
-        if (!$command)
-        {
-            return response()->json([
-                'success' => false,
-                'message' => 'Command not found.',
-            ], 404);
-        }
-
-        $command->update([
-            'acknowledged_at' => now(),
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'acknowledged' => true,
-            'command_id' => $command->id,
         ]);
     }
 }
