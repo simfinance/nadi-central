@@ -9,6 +9,7 @@
 - Each request identifies its registered producer using its public `agent_instance_id`. This value is an identifier, not a secret or bearer credential.
 - The envelope contains `protocol_version`, `batch_id`, `agent_instance_id`, `sent_at`, and `records`.
 - Each record contains `record_id`, `stream`, `sequence`, `observed_at`, `collected_at`, optional `application_id`, optional `metric_set`, and `data`.
+- Enrollment accepts optional `agent.core_installed` (boolean). It defaults to `true` for existing Agent Core installations. Laravel-only enrollment sets it to `false`; Central keeps the server/application association without marking an Agent Core runtime as installed.
 
 ## Authorization
 
