@@ -224,6 +224,115 @@ class AgentApprovalTelemetryLifecycleTest extends TestCase
             ->assertJsonPath('data.accepted_count', 1);
     }
 
+    public function test_laravel_application_can_enroll_without_agent_core_installation(): void
+    {
+        $agentInstanceId = (string) Str::uuid();
+        $applicationKey = 'nadi-laravel-only-' . Str::uuid();
+        $now = now('UTC')->format('Y-m-d H:i:s.u');
+
+        DB::table('nadi_retention_policies')->insert([
+            'id' => (string) Str::uuid(),
+            'data_type' => 'telemetry_batches',
+            'retention_days' => 30,
+            'enabled' => 1,
+            'description' => 'Laravel-only enrollment feature test.',
+            'updated_by' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $enrollment = $this->postJson('/api/v1/nadi/agent/enroll', [
+            'request_id' => (string) Str::uuid(),
+            'server' => [
+                'hostname' => 'nadi-laravel-only-' . Str::uuid(),
+                'ip_address' => '127.0.0.1',
+                'os_name' => 'Ubuntu',
+                'os_version' => '24.04',
+                'architecture' => 'x86_64',
+            ],
+            'agent' => [
+                'agent_instance_id' => $agentInstanceId,
+                'agent_version' => '1.0.0',
+                'protocol_version' => '1.0',
+                'core_installed' => false,
+            ],
+            'applications' => [
+                [
+                    'application_key' => $applicationKey,
+                    'application_name' => 'Laravel-only Test',
+                    'environment' => 'testing',
+                    'framework_version' => '13',
+                    'php_version' => PHP_VERSION,
+                    'base_url' => 'https://laravel-only.example.test',
+                ],
+            ],
+        ]);
+
+        $enrollment
+            ->assertCreated()
+            ->assertJsonPath('data.agent_status', 'pending')
+            ->assertJsonPath('data.installation_state', 'uninstalled')
+            ->assertJsonPath('data.applications.0.registration_status', 'pending');
+
+        $applicationId = $enrollment->json('data.applications.0.application_id');
+        $registrationId = DB::table('nadi_registrations')
+            ->where('application_id', $applicationId)
+            ->value('id');
+
+        $this->actingAs(User::factory()->create([
+            'username' => 'nadi-laravel-admin-' . Str::uuid(),
+        ]));
+
+        app(ApprovalWorkflowController::class)->approve($registrationId);
+
+        $control = $this->postJson('/api/v1/nadi/agent/control/poll', [
+            'agent_instance_id' => $agentInstanceId,
+        ]);
+
+        $control
+            ->assertOk()
+            ->assertJsonPath('data.agent.installation_state', 'uninstalled')
+            ->assertJsonPath('data.applications.0.monitoring_enabled', true);
+
+        $applicationBatch = $this->makeTelemetryBatch(
+            $agentInstanceId,
+            $applicationId
+        );
+
+        $applicationBatch['records'] = [
+            $applicationBatch['records'][1],
+        ];
+
+        $applicationBatch['records'][0]['record_id'] = (string) Str::uuid();
+        $applicationBatch['records'][0]['sequence'] = 1;
+
+        $this->postJson(
+            '/api/v1/nadi/agent/telemetry/batches',
+            $applicationBatch
+        )
+            ->assertOk()
+            ->assertJsonPath('data.status', 'accepted')
+            ->assertJsonPath('data.accepted_count', 1);
+
+        $serverBatch = $this->makeTelemetryBatch(
+            $agentInstanceId,
+            $applicationId
+        );
+
+        $serverBatch['batch_id'] = (string) Str::uuid();
+        $serverBatch['records'] = [
+            $serverBatch['records'][0],
+        ];
+
+        $serverBatch['records'][0]['record_id'] = (string) Str::uuid();
+        $serverBatch['records'][0]['sequence'] = 1;
+
+        $this->postJson(
+            '/api/v1/nadi/agent/telemetry/batches',
+            $serverBatch
+        )->assertForbidden();
+    }
+
     private function makeTelemetryBatch(
         string $agentInstanceId,
         string $applicationId
