@@ -82,6 +82,13 @@ class AgentCoreApprovalTelemetryLifecycleTest extends TestCase
             'username' => 'nadi-core-admin-' . Str::random(12),
         ]));
 
+        $approvalPage = app(AgentApprovalController::class)->index();
+        $agentRows = $approvalPage->getData()['agents'];
+        $coreOnlyAgent = $agentRows->firstWhere('id', $agentId);
+
+        $this->assertNotNull($coreOnlyAgent);
+        $this->assertSame(0, $coreOnlyAgent->applications_count);
+
         $approvalResponse = app(AgentApprovalController::class)
             ->approve($agentId);
 
