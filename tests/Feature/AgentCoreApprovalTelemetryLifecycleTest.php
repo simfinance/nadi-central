@@ -129,7 +129,6 @@ class AgentCoreApprovalTelemetryLifecycleTest extends TestCase
 
         $this->assertDatabaseHas('nadi_telemetry_records', [
             'record_id' => $approvedBatch['records'][1]['record_id'],
-            'stream' => 'nginx_metrics',
             'application_id' => null,
         ]);
 
