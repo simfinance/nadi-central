@@ -91,3 +91,20 @@ GitHub Actions — [Central CI run #52443827493](https://github.com/simfinance/n
 ### Batasan
 
 Ini membuktikan penerimaan stream pada lingkungan integrasi CI Central, bukan koneksi ke deployment Central produksi. Enrollment/approval/telemetry terhadap Central produksi masih harus diuji dengan identitas Agent Core yang memang akan dipakai pada instalasi yang disetujui.
+
+
+---
+
+## Koreksi append-only — Agent Core-only tampil di daftar approval admin
+
+**Waktu pencatatan:** 2026-12-29 (UTC+07:00)
+
+Feature test diperluas untuk memanggil daftar Agent Core Approval setelah enrollment Agent Core-only. Test memastikan Agent dengan `installation_state=installed` dan `applications_count=0` tetap muncul di daftar yang dapat di-approve oleh administrator. Approval kemudian dilakukan pada Agent Core tanpa memerlukan aplikasi Laravel.
+
+- Commit test: `dd64d22984f15c4167facdbccd2ac0f8de8d9286`.
+- GitHub Actions [Central CI #52444065593](https://github.com/simfinance/nadi-central/actions/runs/52444065593): **success**.
+- PHP automated tests: success.
+- Telemetry backend integration: success.
+- Prometheus scrape validation: success.
+
+Hasil ini melengkapi verifikasi alur admin untuk producer Agent Core-only pada lingkungan CI. Aktivasi pada deployment Central produksi tetap memerlukan pengujian operasional tersendiri.
