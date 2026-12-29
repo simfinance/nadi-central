@@ -111,19 +111,25 @@ class AgentCoreApprovalTelemetryLifecycleTest extends TestCase
             ->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.status', 'accepted')
-            ->assertJsonPath('data.record_count', 1)
-            ->assertJsonPath('data.accepted_count', 1)
+            ->assertJsonPath('data.record_count', 2)
+            ->assertJsonPath('data.accepted_count', 2)
             ->assertJsonPath('data.rejected_count', 0);
 
         $this->assertDatabaseHas('nadi_telemetry_batches', [
             'batch_id' => $approvedBatch['batch_id'],
             'batch_status' => 'accepted',
-            'record_count' => 1,
-            'accepted_count' => 1,
+            'record_count' => 2,
+            'accepted_count' => 2,
         ]);
 
         $this->assertDatabaseHas('nadi_telemetry_records', [
             'record_id' => $approvedBatch['records'][0]['record_id'],
+            'application_id' => null,
+        ]);
+
+        $this->assertDatabaseHas('nadi_telemetry_records', [
+            'record_id' => $approvedBatch['records'][1]['record_id'],
+            'stream' => 'nginx_metrics',
             'application_id' => null,
         ]);
 
@@ -177,6 +183,19 @@ class AgentCoreApprovalTelemetryLifecycleTest extends TestCase
                     'data' => [
                         'cpu_percent' => 12.5,
                         'memory_used_bytes' => 1048576,
+                    ],
+                ],
+                [
+                    'record_id' => (string) Str::uuid(),
+                    'stream' => 'nginx_metrics',
+                    'sequence' => 2,
+                    'observed_at' => $observedAt,
+                    'collected_at' => $observedAt,
+                    'application_id' => null,
+                    'metric_set' => 'nginx',
+                    'data' => [
+                        'active_connections' => 3,
+                        'requests_per_second' => 1.5,
                     ],
                 ],
             ],
