@@ -53,3 +53,41 @@ Run sebelumnya untuk commit test awal gagal hanya karena namespace test tertulis
 1. Menyelesaikan validasi installer dan release asset Agent Core.
 2. Melakukan uji integrasi end-to-end ke Central aktual setelah installer dan binary kompatibel siap.
 3. Menjaga approval Agent Core dan approval Laravel application tetap independen.
+
+
+---
+
+## Entry 2026-12-29 — Agent Core host-stream acceptance coverage
+
+**Status:** Expanded Central lifecycle test and CI passed.
+
+**Waktu pencatatan:** 2026-12-29 (UTC+07:00)
+
+**Repository:** `simfinance/nadi-central`  
+**Branch:** `main`
+
+### Pekerjaan yang diselesaikan
+
+1. Memperluas `tests/Feature/AgentCoreApprovalTelemetryLifecycleTest.php` agar batch Agent Core-only berisi dua stream yang benar-benar dikirim runtime Agent Core: `server_metrics` dan `nginx_metrics`.
+2. Memastikan kedua record diterima dalam satu batch setelah Agent Core disetujui, dengan `application_id=null`.
+3. Mempertahankan verifikasi bahwa batch ditolak sebelum approval dan setelah Agent Core disuspend.
+4. Test tetap menggunakan Agent Core tanpa Laravel applications (`applications=[]`), sehingga tidak ada ketergantungan approval aplikasi untuk host telemetry.
+5. Mengoreksi assertion test agar hanya memakai kolom yang benar-benar tersedia pada tabel `nadi_telemetry_records`; stream yang tidak didukung tetap akan menyebabkan batch gagal dan test tidak lulus.
+
+### Commit
+
+- Perluasan stream test: `d682b2131718e1b1ba9fba541ed01310080174d8`.
+- Koreksi assertion sesuai skema tabel: `b9f735184d4c5c1b86eb17d5e60b36146dda715e`.
+
+### Verifikasi
+
+GitHub Actions — [Central CI run #52443827493](https://github.com/simfinance/nadi-central/actions/runs/52443827493): **success**.
+
+- PHP automated tests: success, termasuk lifecycle Agent Core-only dengan `server_metrics` dan `nginx_metrics`.
+- Telemetry backend integration: success.
+- Prometheus Remote Write dan Loki Push integration: success.
+- Prometheus scrape validation: success.
+
+### Batasan
+
+Ini membuktikan penerimaan stream pada lingkungan integrasi CI Central, bukan koneksi ke deployment Central produksi. Enrollment/approval/telemetry terhadap Central produksi masih harus diuji dengan identitas Agent Core yang memang akan dipakai pada instalasi yang disetujui.
